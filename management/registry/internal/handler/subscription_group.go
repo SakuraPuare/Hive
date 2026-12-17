@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -264,22 +265,37 @@ func (h *Handler) HandleResetGroupToken(w http.ResponseWriter, r *http.Request) 
 	h.jsonOK(w, ResetTokenResponse{Token: token})
 }
 
-// HandlePublicGroupClash handles GET /s/{token}
-// @Summary      公开订阅组 Clash 配置
-// @ID           PublicGroupClash
-// @Description  通过 Token 获取订阅组的 Clash YAML 配置。客户订阅用 ?subscription=<客户 Token>；
-// @Description  管理导出可改用 ?token=<ADMIN_API_SECRET 或该分组 token>，返回分组内全部节点（节点自身 UUID，不计客户额度）。
+// HandlePublicGroupSubscription handles GET /s/{token}.
+// @Summary      获取订阅分组配置（自动识别格式）
+// @ID           PublicGroupSubscription
+// @Description  分组 Token 独立授权管理员导出；提供 subscription 时按客户套餐、额度和有效期过滤。
+// @Description  format 显式指定优先，否则 v2rayN/v2rayNG UA 返回 Base64 VLESS 链接列表，其余（含浏览器和空 UA）默认返回 Clash/Mihomo YAML。
 // @Tags         subscription
 // @Produce      plain
 // @Param        token path string true "订阅组 Token"
-// @Success      200 {string} string "Clash subscription"
+// @Success      200 {string} string "Clash YAML or Base64 VLESS subscription"
+// @Failure      400 {object} ErrorResponse
+// @Failure      401 {object} ErrorResponse
 // @Failure      404 {string} string "Not Found"
 // @Failure      500 {string} string "Internal Server Error"
-// @Param        subscription query string true "客户订阅 Token（额度和有效期校验）"
+// @Param        subscription query string false "客户订阅 Token（提供时校验套餐、额度和有效期）"
+// @Param        format query string false "显式格式（优先于 User-Agent）；省略时自动识别，默认 clash" Enums(clash,vless)
+// @Param        direction query string false "出口方向，默认 overseas" Enums(overseas,domestic)
 // @Router       /s/{token} [get]
-func (h *Handler) HandlePublicGroupClash(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) HandlePublicGroupSubscription(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	middleware.SubscriptionRequestsTotal.WithLabelValues("public_group_clash").Inc()
+	w.Header().Add("Vary", "User-Agent")
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		h.jsonErr(w, http.StatusBadRequest, "invalid subscription query")
+		return
+	}
+	vless, err := negotiateSubscriptionFormat(query, r.UserAgent())
+	if err != nil {
+		h.jsonErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	middleware.SubscriptionRequestsTotal.WithLabelValues("public_group").Inc()
 
 	token := r.PathValue("token")
 	if len(token) != 64 {
@@ -291,7 +307,11 @@ func (h *Handler) HandlePublicGroupClash(w http.ResponseWriter, r *http.Request)
 		ID   uint
 		Name string
 	}
-	if err := h.DB.Raw("SELECT id, name FROM subscription_groups WHERE token=?", token).Scan(&sg).Error; err != nil || sg.ID == 0 {
+	if err := h.DB.Raw("SELECT id, name FROM subscription_groups WHERE token=?", token).Scan(&sg).Error; err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+	if sg.ID == 0 {
 		http.NotFound(w, r)
 		return
 	}
@@ -308,18 +328,21 @@ func (h *Handler) HandlePublicGroupClash(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if nodes == nil {
-		nodes = []model.Node{}
-	}
-	// Operator links (the panel's "订阅链接" column) carry the derived export
-	// credential; they export the group with node UUIDs and no customer quota,
-	// mirroring /subscription/clash?token=. Without that credential the group
-	// stays a filter over a paid customer subscription (?subscription=).
-	if h.Auth.CheckGroupExportCredential(token, r) {
-		h.serveGroupOperatorClash(w, r, sg.Name, nodes)
+	// A supplied customer scope must never fall back to the unmetered group
+	// identity, including when the value is empty, invalid or expired.
+	if subscriptions, scoped := query["subscription"]; scoped {
+		if len(subscriptions) != 1 {
+			h.jsonErr(w, http.StatusBadRequest, "subscription must be specified once")
+			return
+		}
+		h.serveScopedSubscription(w, r, nodes, vless)
 		return
 	}
-	h.serveScopedSubscription(w, r, nodes, false)
+	if vless {
+		h.serveGroupOperatorVless(w, r, nodes)
+	} else {
+		h.serveGroupOperatorClash(w, r, sg.Name, nodes)
+	}
 }
 
 // groupByExportCredential resolves a group-scoped operator credential (as

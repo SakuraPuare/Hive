@@ -37,6 +37,8 @@ import type { handler_otaUploadRequest } from '../models/handler_otaUploadReques
 import type { handler_otaUploadSession } from '../models/handler_otaUploadSession';
 import type { handler_PermissionItem } from '../models/handler_PermissionItem';
 import type { handler_PrometheusTarget } from '../models/handler_PrometheusTarget';
+import type { handler_RelayNodeInput } from '../models/handler_RelayNodeInput';
+import type { handler_RelaySubscriptionTokenResponse } from '../models/handler_RelaySubscriptionTokenResponse';
 import type { handler_ResetCustomerPasswordRequest } from '../models/handler_ResetCustomerPasswordRequest';
 import type { handler_ResetSubscriptionTokenResponse } from '../models/handler_ResetSubscriptionTokenResponse';
 import type { handler_ResetTokenResponse } from '../models/handler_ResetTokenResponse';
@@ -73,6 +75,7 @@ import type { model_NodeStatusCheck } from '../models/model_NodeStatusCheck';
 import type { model_Order } from '../models/model_Order';
 import type { model_Plan } from '../models/model_Plan';
 import type { model_PromoCode } from '../models/model_PromoCode';
+import type { model_RelayNode } from '../models/model_RelayNode';
 import type { model_SubscriptionGroup } from '../models/model_SubscriptionGroup';
 import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
@@ -1688,6 +1691,137 @@ export class AdminService {
             errors: {
                 400: `Bad Request`,
                 404: `Not Found`,
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 获取中转节点列表
+     * 返回仅管理员可见的中转节点
+     * @returns model_RelayNode OK
+     * @throws ApiError
+     */
+    public static adminListRelayNodes(): CancelablePromise<Array<model_RelayNode>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/admin/relay-nodes',
+            errors: {
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 创建中转节点
+     * 创建仅管理员可见的中转节点；可直接传 url 粘贴 VLESS 链接
+     * @returns model_RelayNode OK
+     * @throws ApiError
+     */
+    public static adminCreateRelayNode({
+        requestBody,
+    }: {
+        /**
+         * 中转节点
+         */
+        requestBody: handler_RelayNodeInput,
+    }): CancelablePromise<model_RelayNode> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/admin/relay-nodes',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Bad Request`,
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 删除中转节点
+     * 删除仅管理员可见的中转节点
+     * @returns handler_StatusResponse OK
+     * @throws ApiError
+     */
+    public static adminDeleteRelayNode({
+        id,
+    }: {
+        /**
+         * 中转节点 ID
+         */
+        id: number,
+    }): CancelablePromise<handler_StatusResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/admin/relay-nodes/{id}',
+            path: {
+                'id': id,
+            },
+            errors: {
+                400: `Bad Request`,
+                404: `Not Found`,
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 更新中转节点
+     * 更新仅管理员可见的中转节点字段
+     * @returns model_RelayNode OK
+     * @throws ApiError
+     */
+    public static adminUpdateRelayNode({
+        id,
+        requestBody,
+    }: {
+        /**
+         * 中转节点 ID
+         */
+        id: number,
+        /**
+         * 要更新的字段
+         */
+        requestBody: handler_RelayNodeInput,
+    }): CancelablePromise<model_RelayNode> {
+        return __request(OpenAPI, {
+            method: 'PATCH',
+            url: '/admin/relay-nodes/{id}',
+            path: {
+                'id': id,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Bad Request`,
+                404: `Not Found`,
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 获取中转订阅 Token
+     * 返回管理员专用中转订阅链接的 token
+     * @returns handler_RelaySubscriptionTokenResponse OK
+     * @throws ApiError
+     */
+    public static adminGetRelaySubscriptionToken(): CancelablePromise<handler_RelaySubscriptionTokenResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/admin/relay-subscription',
+            errors: {
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 重置中转订阅 Token
+     * 生成新的管理员中转订阅 token，旧链接立即失效
+     * @returns handler_RelaySubscriptionTokenResponse OK
+     * @throws ApiError
+     */
+    public static adminResetRelaySubscriptionToken(): CancelablePromise<handler_RelaySubscriptionTokenResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/admin/relay-subscription/reset-token',
+            errors: {
                 500: `Internal Server Error`,
             },
         });

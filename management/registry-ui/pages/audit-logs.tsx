@@ -259,14 +259,15 @@ export default function AuditLogsPage() {
               >
                 {t('auditUser')}
               </label>
-              <Input
-                id="filter-username"
-                size="sm"
-                className="w-40"
-                placeholder={t('auditUser')}
-                value={inputFilter.username}
-                onChange={(e) => setInputFilter((f) => ({ ...f, username: e.target.value }))}
-              />
+              <div className="w-40">
+                <Input
+                  id="filter-username"
+                  size="sm"
+                  placeholder={t('auditUser')}
+                  value={inputFilter.username}
+                  onChange={(e) => setInputFilter((f) => ({ ...f, username: e.target.value }))}
+                />
+              </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <label

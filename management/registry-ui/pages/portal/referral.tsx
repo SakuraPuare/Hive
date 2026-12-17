@@ -222,11 +222,11 @@ export default function PortalReferralPage() {
             <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-md-primary text-md-on-primary elevation-1">
               <Gift className="h-7 w-7" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-500 uppercase tracking-wider text-md-on-primary-container/70">
                 {t('yourCode')}
               </p>
-              <p className="font-display text-4xl font-700 tracking-widest text-md-on-primary-container mt-0.5">
+              <p className="font-display text-3xl sm:text-4xl font-700 tracking-widest text-md-on-primary-container mt-0.5 break-all">
                 {info?.referral_code ?? '—'}
               </p>
               {/* Show the full shareable URL so the user can visually verify before copying */}

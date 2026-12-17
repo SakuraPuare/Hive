@@ -380,13 +380,15 @@ export default function PromoCodesPage() {
 
       {/* ── Search / filter bar ── */}
       <div className="flex flex-wrap items-center gap-3">
-        <Input
-          placeholder={t('searchCode')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs rounded-lg bg-md-surface-container-high border-0 focus-visible:ring-2 focus-visible:ring-md-primary"
-          aria-label={t('searchCode')}
-        />
+        <div className="max-w-xs">
+          <Input
+            placeholder={t('searchCode')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="rounded-lg bg-md-surface-container-high border-0 focus-visible:ring-2 focus-visible:ring-md-primary"
+            aria-label={t('searchCode')}
+          />
+        </div>
         <div className="flex items-center gap-1.5" role="group" aria-label={t('filterByStatus')}>
           {(['all', 'enabled', 'disabled'] as const).map((v) => (
             <button

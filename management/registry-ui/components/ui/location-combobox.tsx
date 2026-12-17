@@ -147,6 +147,7 @@ export function LocationCombobox({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          aria-label={ariaLabel ?? placeholder}
           className="w-(--radix-popover-trigger-width) overflow-hidden rounded-xl border p-0 elevation-2"
           align="start"
         >

@@ -225,24 +225,69 @@ export class SubscriptionService {
         });
     }
     /**
-     * 公开订阅组 Clash 配置
-     * 通过 Token 获取订阅组的 Clash YAML 配置。客户订阅用 ?subscription=<客户 Token>；
-     * 管理导出可改用 ?token=<ADMIN_API_SECRET 或该分组 token>，返回分组内全部节点（节点自身 UUID，不计客户额度）。
-     * @returns string Clash subscription
+     * 获取管理员中转订阅
+     * 使用管理员中转订阅 token 导出启用中的中转节点；格式协商与分组订阅一致。
+     * @returns string Clash YAML or Base64 VLESS subscription
      * @throws ApiError
      */
-    public static publicGroupClash({
+    public static publicRelaySubscription({
+        token,
+        format,
+    }: {
+        /**
+         * 中转订阅 Token
+         */
+        token: string,
+        /**
+         * 显式格式（优先于 User-Agent）；省略时自动识别，默认 clash
+         */
+        format?: 'clash' | 'vless',
+    }): CancelablePromise<string> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/r/{token}',
+            path: {
+                'token': token,
+            },
+            query: {
+                'format': format,
+            },
+            errors: {
+                400: `Bad Request`,
+                404: `Not Found`,
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 获取订阅分组配置（自动识别格式）
+     * 分组 Token 独立授权管理员导出；提供 subscription 时按客户套餐、额度和有效期过滤。
+     * format 显式指定优先，否则 v2rayN/v2rayNG UA 返回 Base64 VLESS 链接列表，其余（含浏览器和空 UA）默认返回 Clash/Mihomo YAML。
+     * @returns string Clash YAML or Base64 VLESS subscription
+     * @throws ApiError
+     */
+    public static publicGroupSubscription({
         token,
         subscription,
+        format,
+        direction,
     }: {
         /**
          * 订阅组 Token
          */
         token: string,
         /**
-         * 客户订阅 Token（额度和有效期校验）
+         * 客户订阅 Token（提供时校验套餐、额度和有效期）
          */
-        subscription: string,
+        subscription?: string,
+        /**
+         * 显式格式（优先于 User-Agent）；省略时自动识别，默认 clash
+         */
+        format?: 'clash' | 'vless',
+        /**
+         * 出口方向，默认 overseas
+         */
+        direction?: 'overseas' | 'domestic',
     }): CancelablePromise<string> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -252,8 +297,12 @@ export class SubscriptionService {
             },
             query: {
                 'subscription': subscription,
+                'format': format,
+                'direction': direction,
             },
             errors: {
+                400: `Bad Request`,
+                401: `Unauthorized`,
                 404: `Not Found`,
                 500: `Internal Server Error`,
             },

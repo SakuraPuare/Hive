@@ -796,6 +796,32 @@ definitions:
           type: string
         type: array
     type: object
+  handler.RelayNodeInput:
+    properties:
+      enabled:
+        type: boolean
+      host:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+      port:
+        type: integer
+      server:
+        type: string
+      sni:
+        type: string
+      url:
+        type: string
+      uuid:
+        type: string
+    type: object
+  handler.RelaySubscriptionTokenResponse:
+    properties:
+      token:
+        type: string
+    type: object
   handler.ResetCustomerPasswordRequest:
     properties:
       password:
@@ -1673,6 +1699,33 @@ definitions:
       valid_from:
         type: string
       valid_to:
+        type: string
+    type: object
+  model.RelayNode:
+    properties:
+      created_at:
+        type: string
+      enabled:
+        type: boolean
+      host:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      path:
+        type: string
+      port:
+        type: integer
+      server:
+        type: string
+      sni:
+        type: string
+      updated_at:
+        type: string
+      uuid:
+        type: string
+      vless_link:
         type: string
     type: object
   model.RiskEvent:
@@ -3611,6 +3664,163 @@ paths:
       security:
       - AdminSessionCookie: []
       summary: 更新邀请记录状态
+      tags:
+      - admin
+  /admin/relay-nodes:
+    get:
+      description: 返回仅管理员可见的中转节点
+      operationId: AdminListRelayNodes
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/model.RelayNode'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: 获取中转节点列表
+      tags:
+      - admin
+    post:
+      consumes:
+      - application/json
+      description: 创建仅管理员可见的中转节点；可直接传 url 粘贴 VLESS 链接
+      operationId: AdminCreateRelayNode
+      parameters:
+      - description: 中转节点
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.RelayNodeInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.RelayNode'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: 创建中转节点
+      tags:
+      - admin
+  /admin/relay-nodes/{id}:
+    delete:
+      description: 删除仅管理员可见的中转节点
+      operationId: AdminDeleteRelayNode
+      parameters:
+      - description: 中转节点 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.StatusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: 删除中转节点
+      tags:
+      - admin
+    patch:
+      consumes:
+      - application/json
+      description: 更新仅管理员可见的中转节点字段
+      operationId: AdminUpdateRelayNode
+      parameters:
+      - description: 中转节点 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 要更新的字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.RelayNodeInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.RelayNode'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: 更新中转节点
+      tags:
+      - admin
+  /admin/relay-subscription:
+    get:
+      description: 返回管理员专用中转订阅链接的 token
+      operationId: AdminGetRelaySubscriptionToken
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.RelaySubscriptionTokenResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: 获取中转订阅 Token
+      tags:
+      - admin
+  /admin/relay-subscription/reset-token:
+    post:
+      description: 生成新的管理员中转订阅 token，旧链接立即失效
+      operationId: AdminResetRelaySubscriptionToken
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.RelaySubscriptionTokenResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: 重置中转订阅 Token
       tags:
       - admin
   /admin/risk-events:
@@ -6401,30 +6611,34 @@ paths:
       summary: 获取 Prometheus 抓取目标
       tags:
       - admin
-  /s/{token}:
+  /r/{token}:
     get:
-      description: |-
-        通过 Token 获取订阅组的 Clash YAML 配置。客户订阅用 ?subscription=<客户 Token>；
-        管理导出可改用 ?token=<ADMIN_API_SECRET 或该分组 token>，返回分组内全部节点（节点自身 UUID，不计客户额度）。
-      operationId: PublicGroupClash
+      description: 使用管理员中转订阅 token 导出启用中的中转节点；格式协商与分组订阅一致。
+      operationId: PublicRelaySubscription
       parameters:
-      - description: 订阅组 Token
+      - description: 中转订阅 Token
         in: path
         name: token
         required: true
         type: string
-      - description: 客户订阅 Token（额度和有效期校验）
+      - description: 显式格式（优先于 User-Agent）；省略时自动识别，默认 clash
+        enum:
+        - clash
+        - vless
         in: query
-        name: subscription
-        required: true
+        name: format
         type: string
       produces:
       - text/plain
       responses:
         "200":
-          description: Clash subscription
+          description: Clash YAML or Base64 VLESS subscription
           schema:
             type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
         "404":
           description: Not Found
           schema:
@@ -6433,7 +6647,63 @@ paths:
           description: Internal Server Error
           schema:
             type: string
-      summary: 公开订阅组 Clash 配置
+      summary: 获取管理员中转订阅
+      tags:
+      - subscription
+  /s/{token}:
+    get:
+      description: |-
+        分组 Token 独立授权管理员导出；提供 subscription 时按客户套餐、额度和有效期过滤。
+        format 显式指定优先，否则 v2rayN/v2rayNG UA 返回 Base64 VLESS 链接列表，其余（含浏览器和空 UA）默认返回 Clash/Mihomo YAML。
+      operationId: PublicGroupSubscription
+      parameters:
+      - description: 订阅组 Token
+        in: path
+        name: token
+        required: true
+        type: string
+      - description: 客户订阅 Token（提供时校验套餐、额度和有效期）
+        in: query
+        name: subscription
+        type: string
+      - description: 显式格式（优先于 User-Agent）；省略时自动识别，默认 clash
+        enum:
+        - clash
+        - vless
+        in: query
+        name: format
+        type: string
+      - description: 出口方向，默认 overseas
+        enum:
+        - overseas
+        - domestic
+        in: query
+        name: direction
+        type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: Clash YAML or Base64 VLESS subscription
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
+          schema:
+            type: string
+      summary: 获取订阅分组配置（自动识别格式）
       tags:
       - subscription
   /servers/{mac}/accounting:

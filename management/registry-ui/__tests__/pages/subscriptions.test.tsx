@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const mockSubscriptionClash = vi.fn();
 const mockSubscriptionVless = vi.fn();
 const mockListGroups = vi.fn();
 const mockNodesList = vi.fn();
+const mockListRelayNodes = vi.fn();
+const mockGetRelayToken = vi.fn();
+const mockCreateRelayNode = vi.fn();
+const mockUpdateRelayNode = vi.fn();
+const mockDeleteRelayNode = vi.fn();
+const mockResetRelayToken = vi.fn();
 
 vi.mock('@/src/generated/client', () => ({
   SubscriptionService: {
@@ -20,6 +26,12 @@ vi.mock('@/src/generated/client', () => ({
     adminGetSubscriptionGroupNodes: vi.fn(),
     adminResetSubscriptionGroupToken: vi.fn(),
     nodesList: () => mockNodesList(),
+    adminListRelayNodes: () => mockListRelayNodes(),
+    adminCreateRelayNode: (args: unknown) => mockCreateRelayNode(args),
+    adminUpdateRelayNode: (args: unknown) => mockUpdateRelayNode(args),
+    adminDeleteRelayNode: (args: unknown) => mockDeleteRelayNode(args),
+    adminGetRelaySubscriptionToken: () => mockGetRelayToken(),
+    adminResetRelaySubscriptionToken: () => mockResetRelayToken(),
   },
 }));
 
@@ -30,10 +42,9 @@ vi.mock('@/lib/openapi-session', () => ({
   API_PREFIX: '/api',
 }));
 
-// qrcode.react eagerly touches browser APIs unavailable in jsdom; stub it so
-// the subscriptions page renders in tests (the QR is exercised in the browser).
+// Expose the QR payload without relying on browser-only SVG rendering APIs.
 vi.mock('qrcode.react', () => ({
-  QRCodeSVG: () => null,
+  QRCodeSVG: ({ value }: { value: string }) => <svg role="img" aria-label="Subscription QR" data-value={value} />,
 }));
 
 // Hoist to a stable reference so useEffect([user, loadGroups]) in the page
@@ -65,6 +76,10 @@ describe('Subscriptions page', () => {
     vi.clearAllMocks();
     mockListGroups.mockResolvedValue(mockGroups);
     mockNodesList.mockResolvedValue([]);
+    mockListRelayNodes.mockResolvedValue([]);
+    mockGetRelayToken.mockResolvedValue({ token: 'r'.repeat(64) });
+    mockCreateRelayNode.mockResolvedValue({ id: 1 });
+    mockResetRelayToken.mockResolvedValue({ token: 'n'.repeat(64) });
   });
 
   it('renders subscription groups after loading', async () => {
@@ -154,31 +169,79 @@ describe('Subscriptions page', () => {
       expect(screen.getByText('基础组')).toBeInTheDocument();
     });
 
-    expect(screen.getByText(`http://localhost:3000/api/subscription/clash?token=tok1`)).toBeInTheDocument();
-    expect(screen.getByText(`http://localhost:3000/api/subscription/clash?token=tok2`)).toBeInTheDocument();
+    expect(screen.getByText('http://localhost:3000/api/s/tok1')).toBeInTheDocument();
+    expect(screen.getByText('http://localhost:3000/api/s/tok2')).toBeInTheDocument();
 
     // Copy and QR are usable without pasting a customer subscription link.
     expect(screen.getAllByText('subscriptions.copyLink')[0]).toBeEnabled();
     expect(screen.getAllByLabelText('subscriptions.showQr')[0]).toBeEnabled();
   });
 
-  it('scopes group links to the entered customer subscription', async () => {
+  it.each([
+    { scope: 'operator', subscription: '' },
+    { scope: 'customer', subscription: 'a'.repeat(64) },
+  ])('keeps $scope table, copied and QR URLs in sync across format changes', async ({ subscription }) => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+    render(<Subscriptions />);
+    const row = (await screen.findByText('基础组')).closest('tr')!;
+
+    if (subscription) {
+      await user.type(
+        screen.getByLabelText('common.customerSubscription'),
+        `https://example.test/api/c/${subscription}`,
+      );
+    }
+
+    expect(screen.getByRole('combobox', { name: 'subscriptions.groupFormat' }))
+      .toHaveTextContent('subscriptions.groupFormatAuto');
+
+    const choices = [
+      { format: '', label: '' },
+      { format: 'clash', label: 'subscriptions.clashMihomo' },
+      { format: 'vless', label: 'subscriptions.vless' },
+      { format: '', label: 'subscriptions.groupFormatAuto' },
+    ];
+    for (const { format, label } of choices) {
+      if (label) {
+        await user.click(screen.getByRole('combobox', { name: 'subscriptions.groupFormat' }));
+        await user.click(await screen.findByRole('option', { name: label }));
+      }
+      const query = [
+        subscription && `subscription=${subscription}`,
+        format && `format=${format}`,
+      ].filter(Boolean).join('&');
+      const suffix = query ? `?${query}` : '';
+      const url = `http://localhost:3000/api/s/tok1${suffix}`;
+      expect(within(row).getByText(url)).toBeInTheDocument();
+      expect(screen.getByText(`http://localhost:3000/api/s/tok2${suffix}`)).toBeInTheDocument();
+
+      await user.click(within(row).getByRole('button', { name: /^subscriptions\.(copyLink|copied)$/ }));
+      expect(writeText).toHaveBeenLastCalledWith(url);
+      await user.click(within(row).getByRole('button', { name: 'subscriptions.showQr' }));
+      expect(await screen.findByRole('img', { name: 'Subscription QR' })).toHaveAttribute('data-value', url);
+      await user.keyboard('{Escape}');
+
+      if (subscription) {
+        const downloads = screen.getAllByRole('link', { name: 'common.download' });
+        expect(downloads[0]).toHaveAttribute('href', `http://localhost:3000/api/subscription?subscription=${subscription}`);
+        expect(downloads[1]).toHaveAttribute('href', `http://localhost:3000/api/subscription/clash?subscription=${subscription}`);
+      }
+    }
+  });
+
+  it('keeps sharing disabled for an empty group token even with customer scope', async () => {
+    mockListGroups.mockResolvedValueOnce([{ ...mockGroups[0], token: '' }]);
     const user = userEvent.setup();
     render(<Subscriptions />);
-    await waitFor(() => {
-      expect(screen.getByText('基础组')).toBeInTheDocument();
-    });
+    const row = (await screen.findByText('基础组')).closest('tr')!;
+    await user.type(screen.getByLabelText('common.customerSubscription'), 'a'.repeat(64));
+    await user.click(screen.getByRole('combobox', { name: 'subscriptions.groupFormat' }));
+    await user.click(await screen.findByRole('option', { name: 'subscriptions.clashMihomo' }));
 
-    await user.type(
-      screen.getByLabelText('common.customerSubscription'),
-      'https://example.test/api/c/' + 'a'.repeat(64),
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/\/api\/s\/tok1\?subscription=a{64}$/),
-      ).toBeInTheDocument();
-    });
+    expect(within(row).getByRole('button', { name: 'subscriptions.copyLink' })).toBeDisabled();
+    expect(within(row).getByRole('button', { name: 'subscriptions.showQr' })).toBeDisabled();
+    expect(within(row).queryByText(/\/api\/s\//)).not.toBeInTheDocument();
   });
 
   it('shows create group button', async () => {
@@ -186,6 +249,68 @@ describe('Subscriptions page', () => {
 
     await waitFor(() => {
       expect(screen.getByText('subscriptions.createGroup')).toBeInTheDocument();
+    });
+  });
+
+  it('shows admin-only relay subscription links and relay nodes', async () => {
+    mockListRelayNodes.mockResolvedValueOnce([{
+      id: 1,
+      name: '【🇧🇷西】109 - hive-db988a 中转',
+      uuid: 'c5299c89-5f26-44de-8fe4-def079aeabd1',
+      server: '67.230.190.197',
+      port: 24080,
+      sni: 'hive-db988a.548126.xyz',
+      host: 'hive-db988a.548126.xyz',
+      path: '/ray?ed=2560',
+      enabled: true,
+      vless_link: 'vless://c5299c89-5f26-44de-8fe4-def079aeabd1@67.230.190.197:24080?type=ws#relay',
+    }]);
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+    render(<Subscriptions />);
+
+    await waitFor(() => {
+      expect(screen.getByText('67.230.190.197:24080')).toBeInTheDocument();
+    });
+    const token = 'r'.repeat(64);
+    expect(screen.getByText(`http://localhost:3000/api/r/${token}?format=clash`)).toBeInTheDocument();
+    expect(screen.getByText(`http://localhost:3000/api/r/${token}?format=vless`)).toBeInTheDocument();
+
+    const row = screen.getByText('【🇧🇷西】109 - hive-db988a 中转').closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'subscriptions.relayNodeVLESSLink' }));
+    expect(writeText).toHaveBeenLastCalledWith('vless://c5299c89-5f26-44de-8fe4-def079aeabd1@67.230.190.197:24080?type=ws#relay');
+  });
+
+  it('creates a relay node from a pasted VLESS link', async () => {
+    const user = userEvent.setup();
+    render(<Subscriptions />);
+    await user.click(await screen.findByRole('button', { name: 'subscriptions.createRelayNode' }));
+
+    fireEvent.change(screen.getByLabelText('subscriptions.relayNodeURL'), {
+      target: {
+        value: 'vless://c5299c89-5f26-44de-8fe4-def079aeabd1@67.230.190.197:24080?path=%2Fray%3Fed%3D2560&security=tls&encryption=none&host=hive-db988a.548126.xyz&type=ws&sni=hive-db988a.548126.xyz#%E3%80%90%F0%9F%87%A7%F0%9F%87%B7%E8%A5%BF%E3%80%91109%20-%20hive-db988a%20%E4%B8%AD%E8%BD%AC',
+      },
+    });
+    expect(screen.getByLabelText('subscriptions.relayNodeName')).toHaveValue('【🇧🇷西】109 - hive-db988a 中转');
+    expect(screen.getByLabelText('subscriptions.relayNodeUUID')).toHaveValue('c5299c89-5f26-44de-8fe4-def079aeabd1');
+    expect(screen.getByLabelText('subscriptions.relayNodeServer')).toHaveValue('67.230.190.197');
+    expect(screen.getByLabelText('subscriptions.relayNodePort')).toHaveValue(24080);
+    expect(screen.getByLabelText('subscriptions.relayNodePath')).toHaveValue('/ray?ed=2560');
+
+    await user.click(screen.getByRole('button', { name: 'common.save' }));
+    await waitFor(() => {
+      expect(mockCreateRelayNode).toHaveBeenCalledWith({
+        requestBody: {
+          name: '【🇧🇷西】109 - hive-db988a 中转',
+          uuid: 'c5299c89-5f26-44de-8fe4-def079aeabd1',
+          server: '67.230.190.197',
+          port: 24080,
+          sni: 'hive-db988a.548126.xyz',
+          host: 'hive-db988a.548126.xyz',
+          path: '/ray?ed=2560',
+          enabled: true,
+        },
+      });
     });
   });
 });

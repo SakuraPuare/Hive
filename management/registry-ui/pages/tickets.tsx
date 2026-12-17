@@ -158,16 +158,18 @@ export default function TicketsPage() {
         style={{ animationDelay: '40ms' }}
       >
         <Select value={statusFilter || undefined} onValueChange={(v) => setStatusFilter(v)}>
-          <SelectTrigger
-            aria-label={t('filterByStatus')}
-            clearable
-            onClear={() => setStatusFilter('')}
-            clearLabel={tCommon('clearFilter')}
-            className="w-full sm:w-40 rounded-lg border bg-md-surface-container-low
-            text-foreground focus:ring-2 focus:ring-md-primary"
-          >
-            <SelectValue placeholder={tCommon('all')} />
-          </SelectTrigger>
+          <div className="w-full sm:w-40">
+            <SelectTrigger
+              aria-label={t('filterByStatus')}
+              clearable
+              onClear={() => setStatusFilter('')}
+              clearLabel={tCommon('clearFilter')}
+              className="rounded-lg border bg-md-surface-container-low
+              text-foreground focus:ring-2 focus:ring-md-primary"
+            >
+              <SelectValue placeholder={tCommon('all')} />
+            </SelectTrigger>
+          </div>
           <SelectContent className="rounded-xl bg-popover border elevation-2">
             <SelectItem value="open">{t('statusOpen')}</SelectItem>
             <SelectItem value="replied">{t('statusReplied')}</SelectItem>

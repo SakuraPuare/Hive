@@ -81,6 +81,8 @@ export type { handler_PortalTicketDetail } from './models/handler_PortalTicketDe
 export type { handler_PortalTicketListResponse } from './models/handler_PortalTicketListResponse';
 export type { handler_PortalUpdateMeRequest } from './models/handler_PortalUpdateMeRequest';
 export type { handler_PrometheusTarget } from './models/handler_PrometheusTarget';
+export type { handler_RelayNodeInput } from './models/handler_RelayNodeInput';
+export type { handler_RelaySubscriptionTokenResponse } from './models/handler_RelaySubscriptionTokenResponse';
 export type { handler_ResetCustomerPasswordRequest } from './models/handler_ResetCustomerPasswordRequest';
 export type { handler_ResetPasswordRequest } from './models/handler_ResetPasswordRequest';
 export type { handler_ResetSubscriptionTokenResponse } from './models/handler_ResetSubscriptionTokenResponse';
@@ -127,6 +129,7 @@ export type { model_NodeStatusCheck } from './models/model_NodeStatusCheck';
 export type { model_Order } from './models/model_Order';
 export type { model_Plan } from './models/model_Plan';
 export type { model_PromoCode } from './models/model_PromoCode';
+export type { model_RelayNode } from './models/model_RelayNode';
 export type { model_RiskEvent } from './models/model_RiskEvent';
 export type { model_ServiceStatus } from './models/model_ServiceStatus';
 export type { model_SubscriptionGroup } from './models/model_SubscriptionGroup';

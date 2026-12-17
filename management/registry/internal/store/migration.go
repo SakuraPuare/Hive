@@ -731,6 +731,35 @@ ALTER TABLE nodes ADD COLUMN address_snapshot JSON NULL DEFAULT NULL, ADD COLUMN
 ALTER TABLE nodes ADD COLUMN claim_code CHAR(9) NOT NULL DEFAULT '' COMMENT '认领码明文（仅管理员视图）；认领校验仍用 claim_code_hash';
 `,
 	},
+	{
+		version: 41,
+		desc:    "admin-only relay nodes and relay subscription token",
+		// 中转节点独立于 nodes：不进客户/线路/分组订阅，只有管理员面板与 /r/{token} 可见。
+		up: `
+CREATE TABLE IF NOT EXISTS relay_nodes (
+    id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name       VARCHAR(128) NOT NULL,
+    uuid       VARCHAR(64)  NOT NULL,
+    server     VARCHAR(255) NOT NULL,
+    port       SMALLINT UNSIGNED NOT NULL DEFAULT 443,
+    sni        VARCHAR(255) NOT NULL DEFAULT '',
+    host       VARCHAR(255) NOT NULL DEFAULT '',
+    path       VARCHAR(255) NOT NULL DEFAULT '/ray?ed=2560',
+    enabled    TINYINT(1)   NOT NULL DEFAULT 1,
+    created_at DATETIME     NOT NULL,
+    updated_at DATETIME     NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='管理员专用中转节点';
+
+CREATE TABLE IF NOT EXISTS relay_subscription (
+    id         TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+    token      CHAR(64) NOT NULL,
+    updated_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='中转订阅 token';
+
+INSERT IGNORE INTO relay_subscription (id, token, updated_at)
+VALUES (1, SHA2(CONCAT(UUID(), UUID(), RAND()), 256), NOW());
+`,
+	},
 }
 
 // RunMigrations runs all pending migrations in order.

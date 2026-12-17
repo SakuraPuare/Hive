@@ -262,16 +262,18 @@ export default function OrdersPage() {
           {t('filterByStatus')}
         </label>
         <Select value={statusFilter || undefined} onValueChange={handleStatusChange}>
-          <SelectTrigger
-            id="order-status-filter"
-            aria-label={t('filterByStatus')}
-            clearable
-            onClear={() => handleStatusChange('')}
-            clearLabel={tCommon('clearFilter')}
-            className="w-44 rounded-lg border bg-md-surface-container-high text-foreground text-sm"
-          >
-            <SelectValue placeholder={tCommon('all')} />
-          </SelectTrigger>
+          <div className="w-44">
+            <SelectTrigger
+              id="order-status-filter"
+              aria-label={t('filterByStatus')}
+              clearable
+              onClear={() => handleStatusChange('')}
+              clearLabel={tCommon('clearFilter')}
+              className="rounded-lg border bg-md-surface-container-high text-foreground text-sm"
+            >
+              <SelectValue placeholder={tCommon('all')} />
+            </SelectTrigger>
+          </div>
           <SelectContent className="rounded-xl">
             <SelectItem value="pending">{t('statusPending')}</SelectItem>
             <SelectItem value="paid">{t('statusPaid')}</SelectItem>

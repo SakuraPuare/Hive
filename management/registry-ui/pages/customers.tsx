@@ -273,16 +273,17 @@ export default function CustomersPage() {
 
       {/* ── Filters toolbar ── */}
       <div className="flex flex-wrap items-center gap-2 p-4 bg-card border rounded-xl animate-slide-up">
-        <Input
-          aria-label={t('searchPlaceholder')}
-          placeholder={t('searchPlaceholder')}
-          value={emailFilter}
-          debounceMs={350}
-          clearable
-          clearLabel={tCommon('clear')}
-          onValueChange={(v) => { setEmailFilter(v); setPage(1); }}
-          className="max-w-xs"
-        />
+        <div className="max-w-xs">
+          <Input
+            aria-label={t('searchPlaceholder')}
+            placeholder={t('searchPlaceholder')}
+            value={emailFilter}
+            debounceMs={350}
+            clearable
+            clearLabel={tCommon('clear')}
+            onValueChange={(v) => { setEmailFilter(v); setPage(1); }}
+          />
+        </div>
         <Select
           value={statusFilter}
           onValueChange={(v) => { setStatusFilter(v); setPage(1); }}

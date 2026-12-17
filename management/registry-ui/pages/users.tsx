@@ -339,19 +339,20 @@ export default function UsersPage() {
 
       {/* ── Toolbar: search + role filter ── */}
       <div className="flex flex-wrap items-center gap-3">
-        <Input
-          size="sm"
-          type="search"
-          value={search}
-          onValueChange={(v) => { setSearch(v); syncQuery({ q: v }); }}
-          debounceMs={300}
-          placeholder={t('searchPlaceholder')}
-          aria-label={t('searchPlaceholder')}
-          startIcon={<Search className="h-4 w-4" aria-hidden="true" />}
-          clearable
-          clearLabel={tCommon('clear')}
-          className="max-w-xs"
-        />
+        <div className="max-w-xs">
+          <Input
+            size="sm"
+            type="search"
+            value={search}
+            onValueChange={(v) => { setSearch(v); syncQuery({ q: v }); }}
+            debounceMs={300}
+            placeholder={t('searchPlaceholder')}
+            aria-label={t('searchPlaceholder')}
+            startIcon={<Search className="h-4 w-4" aria-hidden="true" />}
+            clearable
+            clearLabel={tCommon('clear')}
+          />
+        </div>
         <Select
           value={roleFilter}
           onValueChange={(v) => { setRoleFilter(v); syncQuery({ role: v }); }}

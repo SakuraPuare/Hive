@@ -4,7 +4,7 @@ import {
   AdminService,
   SubscriptionService,
 } from '@/src/generated/client';
-import type { model_Node, model_SubscriptionGroup } from '@/src/generated/client';
+import type { model_Node, model_RelayNode, model_SubscriptionGroup } from '@/src/generated/client';
 import { apiPath, sessionApi } from '@/lib/openapi-session';
 import { getErrorMessage } from '@/lib/i18n';
 import { useClipboard } from '@/lib/use-clipboard';
@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/components/ui/toast';
@@ -40,6 +41,47 @@ import { PageContainer } from '@/components/ui/page-container';
 import { PageHeader } from '@/components/ui/page-header';
 import { nodeLocation } from '@/lib/locations';
 
+type RelayFormState = {
+  url: string;
+  name: string;
+  uuid: string;
+  server: string;
+  port: string;
+  sni: string;
+  host: string;
+  path: string;
+  enabled: boolean;
+};
+
+const emptyRelayForm = (): RelayFormState => ({
+  url: '',
+  name: '',
+  uuid: '',
+  server: '',
+  port: '443',
+  sni: '',
+  host: '',
+  path: '/ray?ed=2560',
+  enabled: true,
+});
+
+function parseRelayVLESSLink(raw: string): Partial<RelayFormState> {
+  const u = new URL(raw.trim());
+  if (u.protocol !== 'vless:') throw new Error('not vless');
+  const decode = (value: string) => {
+    try { return decodeURIComponent(value); } catch { return value; }
+  };
+  return {
+    name: decode(u.hash.replace(/^#/, '')),
+    uuid: decode(u.username),
+    server: u.hostname,
+    port: u.port || '443',
+    sni: u.searchParams.get('sni') ?? '',
+    host: u.searchParams.get('host') ?? '',
+    path: u.searchParams.get('path') ?? '/',
+  };
+}
+
 export default function Subscriptions() {
   const t = useTranslations('subscriptions');
   const locale = useLocale();
@@ -50,6 +92,7 @@ export default function Subscriptions() {
   const canWrite = user?.can('subscription:write') ?? false;
   const toast = useToast();
   const [customerSubscription, setCustomerSubscription] = useState('');
+  const [groupFormat, setGroupFormat] = useState<'auto' | 'clash' | 'vless'>('auto');
   const customerToken = customerSubscriptionToken(customerSubscription);
   // The origin is resolved after mount: reading window during render would make
   // the server (relative paths) and the first client render (absolute URLs)
@@ -63,21 +106,23 @@ export default function Subscriptions() {
     return origin ? `${origin}${rel}` : undefined;
   };
   const scopedURL = (path: string) => customerToken ? shareURL(`${path}?subscription=${encodeURIComponent(customerToken)}`) : undefined;
-  // Operator (admin) link for a group: exports the group with node UUIDs and no
-  // customer quota, using the group-scoped credential derived server-side. When
-  // a customer subscription is entered, the link is scoped to that customer
-  // instead (metered, plan ∩ group nodes).
+  // The existing group token identifies the group; format only changes the
+  // representation. An optional customer subscription changes the identity
+  // and applies customer quotas and plan ∩ group nodes.
   const groupURL = (group: model_SubscriptionGroup) => {
-    if (customerToken) return scopedURL(`/s/${group.token}`);
     if (!group.token) return undefined;
-    // Keep the historical shape administrators already use:
-    // /api/subscription/clash?token=<group token> — same token as the old panel.
-    return shareURL(`/subscription/clash?token=${encodeURIComponent(group.token)}`);
+    const query = new URLSearchParams();
+    if (customerToken) query.set('subscription', customerToken);
+    if (groupFormat !== 'auto') query.set('format', groupFormat);
+    const suffix = query.size ? `?${query}` : '';
+    return shareURL(`/s/${encodeURIComponent(group.token)}${suffix}`);
   };
 
   const createNameId = useId();
   const createErrorId = useId();
   const editSearchId = useId();
+  const groupFormatId = useId();
+  const groupFormatHintId = useId();
 
   const [preview, setPreview] = useState('');
   const [previewType, setPreviewType] = useState('');
@@ -135,6 +180,182 @@ export default function Subscriptions() {
   useEffect(() => {
     if (user?.can('subscription:read')) loadGroups();
   }, [user, loadGroups]);
+
+  const [relays, setRelays] = useState<model_RelayNode[]>([]);
+  const [relaysLoading, setRelaysLoading] = useState(false);
+  const [relaysError, setRelaysError] = useState('');
+  const [relayToken, setRelayToken] = useState('');
+  const [relayTokenError, setRelayTokenError] = useState('');
+
+  const loadRelays = useCallback(async () => {
+    setRelaysLoading(true);
+    setRelaysError('');
+    try {
+      setRelays(await sessionApi(AdminService.adminListRelayNodes()) ?? []);
+    } catch (e: unknown) {
+      setRelaysError(getErrorMessage(e, tCommon('loading')));
+    } finally {
+      setRelaysLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadRelayToken = useCallback(async () => {
+    setRelayTokenError('');
+    try {
+      const resp = await sessionApi(AdminService.adminGetRelaySubscriptionToken());
+      setRelayToken(resp?.token ?? '');
+    } catch (e: unknown) {
+      setRelayTokenError(getErrorMessage(e, tCommon('loading')));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (user?.can('subscription:read')) {
+      loadRelays();
+      loadRelayToken();
+    }
+  }, [user, loadRelays, loadRelayToken]);
+
+  const relaySubscriptionURL = (format: 'clash' | 'vless') => {
+    if (!relayToken) return undefined;
+    return shareURL(`/r/${encodeURIComponent(relayToken)}?format=${format}`);
+  };
+
+  const [copiedRelay, setCopiedRelay] = useState<string | null>(null);
+  async function copyRelayValue(key: string, value: string | undefined) {
+    if (!value) return;
+    const ok = await copyToClipboard(value);
+    if (ok) {
+      setCopiedRelay(key);
+      setTimeout(() => setCopiedRelay(null), 1500);
+      toast.success(t('linkCopied'));
+    } else {
+      toast.error(t('linkCopyFailed'));
+    }
+  }
+
+  const [relayDialogOpen, setRelayDialogOpen] = useState(false);
+  const [editingRelay, setEditingRelay] = useState<model_RelayNode | null>(null);
+  const [relayForm, setRelayForm] = useState<RelayFormState>(emptyRelayForm);
+  const [relayURLInvalid, setRelayURLInvalid] = useState(false);
+  const [savingRelay, setSavingRelay] = useState(false);
+  const [relaySaveError, setRelaySaveError] = useState('');
+  const [deleteRelayTarget, setDeleteRelayTarget] = useState<model_RelayNode | null>(null);
+  const [deletingRelay, setDeletingRelay] = useState(false);
+  const [resetRelayTokenOpen, setResetRelayTokenOpen] = useState(false);
+  const [resettingRelayToken, setResettingRelayToken] = useState(false);
+
+  function openCreateRelay() {
+    setEditingRelay(null);
+    setRelayForm(emptyRelayForm());
+    setRelayURLInvalid(false);
+    setRelaySaveError('');
+    setRelayDialogOpen(true);
+  }
+
+  function openEditRelay(relay: model_RelayNode) {
+    setEditingRelay(relay);
+    setRelayForm({
+      url: '',
+      name: relay.name ?? '',
+      uuid: relay.uuid ?? '',
+      server: relay.server ?? '',
+      port: String(relay.port ?? 443),
+      sni: relay.sni ?? '',
+      host: relay.host ?? '',
+      path: relay.path ?? '/',
+      enabled: relay.enabled ?? true,
+    });
+    setRelayURLInvalid(false);
+    setRelaySaveError('');
+    setRelayDialogOpen(true);
+  }
+
+  function handleRelayURLChange(value: string) {
+    setRelayForm((prev) => ({ ...prev, url: value }));
+    if (!value.trim()) {
+      setRelayURLInvalid(false);
+      return;
+    }
+    try {
+      const parsed = parseRelayVLESSLink(value);
+      setRelayForm((prev) => ({ ...prev, ...parsed, url: value }));
+      setRelayURLInvalid(false);
+    } catch {
+      setRelayURLInvalid(true);
+    }
+  }
+
+  async function handleSaveRelay() {
+    setSavingRelay(true);
+    setRelaySaveError('');
+    try {
+      const body = {
+        name: relayForm.name.trim(),
+        uuid: relayForm.uuid.trim(),
+        server: relayForm.server.trim(),
+        port: Number(relayForm.port) || 443,
+        sni: relayForm.sni.trim(),
+        host: relayForm.host.trim(),
+        path: relayForm.path.trim(),
+        enabled: relayForm.enabled,
+      };
+      if (editingRelay?.id) {
+        await sessionApi(AdminService.adminUpdateRelayNode({ id: editingRelay.id, requestBody: body }));
+      } else {
+        await sessionApi(AdminService.adminCreateRelayNode({ requestBody: body }));
+      }
+      setRelayDialogOpen(false);
+      toast.success(t('relayNodeSaved'));
+      loadRelays();
+    } catch (e: unknown) {
+      setRelaySaveError(getErrorMessage(e, t('relayNodeSaveFailed')));
+    } finally {
+      setSavingRelay(false);
+    }
+  }
+
+  async function confirmDeleteRelay() {
+    if (!deleteRelayTarget?.id) return;
+    setDeletingRelay(true);
+    try {
+      await sessionApi(AdminService.adminDeleteRelayNode({ id: deleteRelayTarget.id }));
+      toast.success(t('relayNodeDeleted'));
+      setDeleteRelayTarget(null);
+      loadRelays();
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e, t('relayNodeDeleteFailed')));
+    } finally {
+      setDeletingRelay(false);
+    }
+  }
+
+  async function confirmResetRelayToken() {
+    setResettingRelayToken(true);
+    try {
+      const resp = await sessionApi(AdminService.adminResetRelaySubscriptionToken());
+      setRelayToken(resp?.token ?? '');
+      toast.success(t('relayTokenReset'));
+      setResetRelayTokenOpen(false);
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e, t('resetRelayTokenFailed')));
+    } finally {
+      setResettingRelayToken(false);
+    }
+  }
+
+  const relayURLId = useId();
+  const relayNameId = useId();
+  const relayUUIDId = useId();
+  const relayServerId = useId();
+  const relayPortId = useId();
+  const relaySNIId = useId();
+  const relayHostId = useId();
+  const relayPathId = useId();
+  const relayEnabledId = useId();
+  const relaySaveErrorId = useId();
 
   const { copy: copyToClipboard } = useClipboard();
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -399,6 +620,213 @@ export default function Subscriptions() {
       )}
 
       {user?.can('subscription:read') && (
+        <div className="space-y-4 animate-slide-up" style={{ animationDelay: '110ms' }}>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-600 text-foreground">{t('relayNodes')}</h2>
+              <p className="text-xs text-muted-foreground">{t('relayNodesDesc')}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="state-layer h-8 rounded-lg px-3 text-xs font-500 border focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+                onClick={() => { loadRelays(); loadRelayToken(); }}
+                disabled={relaysLoading}
+              >
+                {tCommon('refresh')}
+              </Button>
+              {canWrite && (
+                <Button
+                  size="sm"
+                  className="state-layer ripple h-8 rounded-lg px-3 text-xs font-500 bg-md-primary text-md-on-primary elevation-1 focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+                  onClick={openCreateRelay}
+                >
+                  {t('createRelayNode')}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <Card className="bg-card border rounded-xl">
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <CardTitle className="font-display text-base font-600">{t('relaySubscription')}</CardTitle>
+                  <CardDescription className="text-xs">{t('relaySubHint')}</CardDescription>
+                </div>
+                {canWrite && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="state-layer h-8 rounded-lg px-3 text-xs font-500 border focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+                    disabled={!relayToken}
+                    onClick={() => setResetRelayTokenOpen(true)}
+                  >
+                    {t('resetRelayToken')}
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-0">
+              {(relaysError || relayTokenError) && (
+                <div role="alert" className="flex items-center gap-2 rounded-xl border border-md-error-container bg-md-error-container px-3 py-2">
+                  <span aria-hidden="true" className="size-1.5 rounded-full bg-md-error shrink-0" />
+                  <p className="text-sm text-md-on-error-container">{relaysError || relayTokenError}</p>
+                </div>
+              )}
+              {(['clash', 'vless'] as const).map((format) => {
+                const url = relaySubscriptionURL(format);
+                const key = `relay-sub-${format}`;
+                return (
+                  <div key={format} className="flex flex-wrap items-center gap-2">
+                    <span className="w-28 shrink-0 text-xs font-500 text-muted-foreground">
+                      {format === 'clash' ? t('clashMihomo') : t('vless')}
+                    </span>
+                    <code
+                      className="min-w-0 flex-1 truncate rounded-lg bg-md-surface-container-high px-2 py-1 text-xs text-foreground font-mono"
+                      title={url ?? ''}
+                    >
+                      {url ?? ''}
+                    </code>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={`state-layer h-6 px-2 rounded-lg text-xs font-500 focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-1 ${
+                        copiedRelay === key
+                          ? 'bg-md-tertiary-container text-md-on-tertiary-container'
+                          : 'text-muted-foreground'
+                      }`}
+                      disabled={!url}
+                      onClick={() => copyRelayValue(key, url)}
+                    >
+                      {copiedRelay === key ? t('copied') : t('copyLink')}
+                    </Button>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t('showQr')}
+                          disabled={!url}
+                          className="state-layer size-6 p-0 rounded-lg text-muted-foreground focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-1"
+                        >
+                          <QrCode className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent aria-label={t('showQr')} className="w-auto p-4" align="end">
+                        <div className="flex flex-col items-center gap-2">
+                          <div className="rounded-lg bg-white p-3">
+                            {url && <QRCodeSVG value={url} size={160} level="M" />}
+                          </div>
+                          <p className="max-w-[180px] text-center text-xs text-muted-foreground">{t('qrHint')}</p>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+
+          {relaysLoading ? (
+            <div role="status" aria-busy="true" className="flex items-center justify-center py-10">
+              <p className="text-sm text-muted-foreground">{tCommon('loading')}</p>
+            </div>
+          ) : relays.length === 0 ? (
+            <div role="status" className="flex flex-col items-center justify-center rounded-xl border bg-card py-10 gap-3">
+              <p className="text-sm font-500 text-muted-foreground">{t('noRelayNodes')}</p>
+            </div>
+          ) : (
+            <div className="rounded-xl border overflow-x-auto bg-card">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-md-surface-container-high">
+                    <th className="px-4 py-3 text-left text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('groupName')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('colAddress')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('colSNI')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('colPath')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-500 text-muted-foreground uppercase tracking-wide">{tNodes('colStatus')}</th>
+                    <th className="px-4 py-3 text-left text-xs font-500 text-muted-foreground uppercase tracking-wide">{tNodes('colActions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {relays.map((relay) => {
+                    const key = `relay-node-${relay.id}`;
+                    return (
+                      <tr key={relay.id} className="border-b last:border-0 hover-state">
+                        <td className="px-4 py-3 font-display font-600 text-sm text-foreground">{relay.name}</td>
+                        <td className="px-4 py-3">
+                          <code className="rounded-lg bg-md-surface-container-high px-2 py-1 text-xs font-mono">
+                            {relay.server}:{relay.port}
+                          </code>
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          <div>{relay.sni}</div>
+                          {relay.host && relay.host !== relay.sni && (
+                            <div className="text-muted-foreground">{relay.host}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <code className="text-xs font-mono">{relay.path}</code>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-500 ${
+                            relay.enabled
+                              ? 'bg-md-primary-container text-md-on-primary-container'
+                              : 'bg-md-surface-container-high text-muted-foreground'
+                          }`}>
+                            {relay.enabled ? tNodes('filterEnabled') : tNodes('filterDisabled')}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className={`state-layer h-7 rounded-lg px-2.5 text-xs font-500 focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-1 ${
+                                copiedRelay === key
+                                  ? 'bg-md-tertiary-container text-md-on-tertiary-container'
+                                  : 'text-muted-foreground'
+                              }`}
+                              disabled={!relay.vless_link}
+                              onClick={() => copyRelayValue(key, relay.vless_link)}
+                            >
+                              {copiedRelay === key ? t('copied') : t('relayNodeVLESSLink')}
+                            </Button>
+                            {canWrite && (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="state-layer h-7 rounded-lg px-2.5 text-xs font-500 border focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-1"
+                                  onClick={() => openEditRelay(relay)}
+                                >
+                                  {tCommon('edit')}
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="state-layer h-7 rounded-lg px-2.5 text-xs font-500 border border-md-error-container text-destructive hover:bg-md-error-container/30 focus-visible:ring-2 focus-visible:ring-md-error focus-visible:ring-offset-1"
+                                  onClick={() => setDeleteRelayTarget(relay)}
+                                >
+                                  {tCommon('delete')}
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {user?.can('subscription:read') && (
         <div className="space-y-4 animate-slide-up" style={{ animationDelay: '120ms' }}>
           {/* Section toolbar */}
           <div className="flex items-center justify-between">
@@ -423,6 +851,21 @@ export default function Subscriptions() {
                 </Button>
               )}
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor={groupFormatId}>{t('groupFormat')}</Label>
+            <Select value={groupFormat} onValueChange={(value) => setGroupFormat(value as typeof groupFormat)}>
+              <SelectTrigger id={groupFormatId} aria-describedby={groupFormatHintId} className="w-full sm:w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">{t('groupFormatAuto')}</SelectItem>
+                <SelectItem value="clash">{t('clashMihomo')}</SelectItem>
+                <SelectItem value="vless">{t('vless')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p id={groupFormatHintId} className="text-xs text-muted-foreground">{t('groupFormatHint')}</p>
           </div>
 
           {groupsError && (
@@ -532,7 +975,7 @@ export default function Subscriptions() {
                                 <QrCode className="size-3.5" aria-hidden="true" />
                               </Button>
                             </PopoverTrigger>
-                            <PopoverContent className="w-auto p-4" align="end">
+                            <PopoverContent aria-label={t('showQr')} className="w-auto p-4" align="end">
                               <div className="flex flex-col items-center gap-2">
                                 <div className="rounded-lg bg-white p-3">
                                   {groupURL(g) && <QRCodeSVG value={groupURL(g) ?? ''} size={160} level="M" />}
@@ -781,6 +1224,175 @@ export default function Subscriptions() {
               onClick={(e) => { e.preventDefault(); confirmResetToken(); }}
             >
               {t('resetToken')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Dialog open={relayDialogOpen} onOpenChange={setRelayDialogOpen}>
+        <DialogContent
+          description={t('relayNodeDialogDescription')}
+          className="max-w-lg rounded-2xl elevation-3 bg-md-surface-container-low border"
+        >
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-600">
+              {editingRelay ? t('editRelayNode') : t('createRelayNode')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-2">
+              <Label htmlFor={relayURLId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodeURL')}</Label>
+              <Input
+                id={relayURLId}
+                value={relayForm.url}
+                onChange={(e) => handleRelayURLChange(e.target.value)}
+                placeholder={t('relayNodeURLPlaceholder')}
+                aria-invalid={relayURLInvalid ? true : undefined}
+                className="rounded-lg border bg-md-surface-container-high focus-visible:ring-2 focus-visible:ring-md-primary"
+              />
+              {relayURLInvalid && (
+                <p role="alert" className="text-xs text-md-error">{t('relayNodeURLInvalid')}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={relayNameId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodeName')}</Label>
+              <Input
+                id={relayNameId}
+                value={relayForm.name}
+                onChange={(e) => setRelayForm((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder={t('relayNodeNamePlaceholder')}
+                className="rounded-lg border bg-md-surface-container-high focus-visible:ring-2 focus-visible:ring-md-primary"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor={relayUUIDId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodeUUID')}</Label>
+                <Input
+                  id={relayUUIDId}
+                  value={relayForm.uuid}
+                  onChange={(e) => setRelayForm((prev) => ({ ...prev, uuid: e.target.value }))}
+                  className="rounded-lg border bg-md-surface-container-high font-mono text-xs focus-visible:ring-2 focus-visible:ring-md-primary"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={relayServerId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodeServer')}</Label>
+                <Input
+                  id={relayServerId}
+                  value={relayForm.server}
+                  onChange={(e) => setRelayForm((prev) => ({ ...prev, server: e.target.value }))}
+                  className="rounded-lg border bg-md-surface-container-high font-mono text-xs focus-visible:ring-2 focus-visible:ring-md-primary"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={relayPortId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodePort')}</Label>
+                <Input
+                  id={relayPortId}
+                  type="number"
+                  value={relayForm.port}
+                  onChange={(e) => setRelayForm((prev) => ({ ...prev, port: e.target.value }))}
+                  className="rounded-lg border bg-md-surface-container-high font-mono text-xs focus-visible:ring-2 focus-visible:ring-md-primary"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={relaySNIId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodeSNI')}</Label>
+                <Input
+                  id={relaySNIId}
+                  value={relayForm.sni}
+                  onChange={(e) => setRelayForm((prev) => ({ ...prev, sni: e.target.value }))}
+                  className="rounded-lg border bg-md-surface-container-high font-mono text-xs focus-visible:ring-2 focus-visible:ring-md-primary"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={relayHostId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodeHost')}</Label>
+                <Input
+                  id={relayHostId}
+                  value={relayForm.host}
+                  onChange={(e) => setRelayForm((prev) => ({ ...prev, host: e.target.value }))}
+                  className="rounded-lg border bg-md-surface-container-high font-mono text-xs focus-visible:ring-2 focus-visible:ring-md-primary"
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor={relayPathId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('relayNodePath')}</Label>
+                <Input
+                  id={relayPathId}
+                  value={relayForm.path}
+                  onChange={(e) => setRelayForm((prev) => ({ ...prev, path: e.target.value }))}
+                  className="rounded-lg border bg-md-surface-container-high font-mono text-xs focus-visible:ring-2 focus-visible:ring-md-primary"
+                />
+              </div>
+            </div>
+            <label htmlFor={relayEnabledId} className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm">
+              <Checkbox
+                id={relayEnabledId}
+                checked={relayForm.enabled}
+                onCheckedChange={(checked) => setRelayForm((prev) => ({ ...prev, enabled: checked === true }))}
+              />
+              <span>{t('relayNodeEnabled')}</span>
+            </label>
+            {relaySaveError && (
+              <div id={relaySaveErrorId} role="alert" className="flex items-center gap-2 rounded-xl border border-md-error-container bg-md-error-container px-3 py-2">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-md-error shrink-0" />
+                <p className="text-sm text-md-on-error-container">{relaySaveError}</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              className="state-layer rounded-lg px-4 text-sm font-500 border focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+              onClick={() => setRelayDialogOpen(false)}
+            >
+              {tCommon('cancel')}
+            </Button>
+            <Button
+              loading={savingRelay}
+              className="state-layer ripple rounded-lg px-4 text-sm font-500 bg-md-primary text-md-on-primary elevation-1 focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+              onClick={handleSaveRelay}
+              disabled={!relayForm.name.trim() || !relayForm.uuid.trim() || !relayForm.server.trim()}
+            >
+              {savingRelay ? tCommon('saving') : tCommon('save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!deleteRelayTarget} onOpenChange={(open) => { if (!open && !deletingRelay) setDeleteRelayTarget(null); }}>
+        <AlertDialogContent pending={deletingRelay}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('relayNodeDeleteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('relayNodeDeleteConfirm', { name: deleteRelayTarget?.name ?? '' })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingRelay}>{tCommon('cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              destructive
+              loading={deletingRelay}
+              loadingLabel={tCommon('saving')}
+              onClick={(e) => { e.preventDefault(); confirmDeleteRelay(); }}
+            >
+              {tCommon('delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={resetRelayTokenOpen} onOpenChange={(open) => { if (!open && !resettingRelayToken) setResetRelayTokenOpen(false); }}>
+        <AlertDialogContent pending={resettingRelayToken}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('resetRelayTokenTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('resetRelayTokenConfirm')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={resettingRelayToken}>{tCommon('cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              destructive
+              loading={resettingRelayToken}
+              loadingLabel={tCommon('saving')}
+              onClick={(e) => { e.preventDefault(); confirmResetRelayToken(); }}
+            >
+              {t('resetRelayToken')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

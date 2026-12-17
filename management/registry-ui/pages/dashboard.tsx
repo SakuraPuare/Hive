@@ -247,7 +247,7 @@ export default function Dashboard() {
         </div>
       ) : error ? (
         /* Error state — distinguishes backend failure from a truly empty fleet */
-        <Card className="bg-card border rounded-xl">
+        <Card role="alert" className="bg-card border rounded-xl">
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <AlertTriangle aria-hidden="true" className="h-10 w-10 text-md-error" />
             <p className="text-base font-600 text-foreground">{t('loadErrorTitle')}</p>

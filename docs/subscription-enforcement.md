@@ -25,8 +25,12 @@
 - 客户订阅过期、停用或超额时，订阅/线路/分组导出仍返回配置，但内容是无节点的直连兜底（`proxies: []` + `MATCH,DIRECT`）：客户端保持联网，只是不能走代理，也不会拿到任何节点凭证。VLESS 导出只返回一行说明。
 - 显式设置 `GATEWAY_ENABLED=off`（也接受 `0/false/no`）时停止 Mihomo、清除网关租约及 Hive 自己添加的 `hive-subscription` FORWARD DROP，不改动其他转发/NAT 规则；服务启动条件和租约守护同样遵守此开关；`ExecCondition` 只有禁用网关（或首次启动时尚无配置）返回 1–254 跳过，清理失败或直连兜底配置写入失败返回 255，让单元失败并由 `Restart=on-failure` 重试，不会把故障静默当成“已禁用”。重新开启后必须取得新授权才恢复代理（无效时直连兜底）。该开关不影响可信出口的 Xray 租约执行。
 - Xray 启动前清空静态 VLESS 客户端，公共节点 UUID 不再提供代理访问。网关必须绑定有效客户订阅，无订阅的内部网关也不再提供免费出口（只保留直连兜底，下游不断网）。
-- 线路和分组仍可组织节点。客户导出需提供 `?subscription=<客户订阅Token>`，结果取线路/分组、客户套餐和已启用出口的交集，并使用客户 UUID；后台输入客户订阅链接后，分组链接按该客户生成。
-- 管理员导出保持与 `/api/subscription/clash?token=<ADMIN_API_SECRET>` 相同的信任边界。后台「订阅链接」列对每个分组给出旧格式链接 `GET /api/subscription/clash?token=<该分组 token>`（VLESS 为 `/api/subscription?token=...`），token 就是分组列表里原有的 64 位 token，不会因部署或密钥轮换而改变；返回该分组全部节点，使用节点自身 UUID，不计客户额度。`/api/s/<分组Token>?token=<凭据>` 同样可用，`ADMIN_API_SECRET` 与旧版 `API_SECRET` 也可用于任一分组。分组 token 仅作为导出凭据使用，不能用作 Bearer 调用管理接口；不带凭据的 `/s/<分组Token>` 仍要求 `?subscription=`，客户计量路径不变。注意：分组 token 一旦出现在链接里，拿到链接的人即可免计量导出该组节点，这与旧版分组链接的信任模型一致。
+- 线路和分组仍可组织节点。客户过滤使用 `?subscription=<客户订阅Token>`，结果取线路/分组、客户套餐和已启用出口的交集，并使用客户 UUID。分组入口即使显式传入空值、无效 token 或超额订阅，也不会退回免计量管理员导出；UA 和格式选择不参与授权。
+- 管理员分组链接统一为 `https://<面板域名>/api/s/<分组token>`：路径 token 本身授权该分组，无须管理 API 密钥或额外 `?token=`。分组 token 不轮换，仍仅提供组内节点导出、不授予管理 API 权限；持有者可取得组内节点自身 UUID，不计客户额度。`/api/subscription`、`/api/subscription/clash` 的现有显式格式导出及客户 `/api/c/`、主人 `/api/d/` 入口不变。
+- `/api/s/<token>` 的格式优先级为 **显式 `format` > User-Agent > 默认 Clash**。`?format=clash` 强制完整 Clash/Mihomo YAML，`?format=vless` 强制 Base64 编码 VLESS 链接列表；省略参数时，v2rayN/v2rayNG 的 UA 产品名选择 VLESS，其他客户端（包括 Clash、Mihomo、浏览器、空 UA 和未知 UA）默认返回 Clash YAML。sing-box 原生 JSON 不在此功能范围，不根据其 UA 猜测配置格式。空值、重复或不支持的 `format` 返回 400。
+- 面板提供“自动（默认 Clash）/Clash / Mihomo/VLESS”选择；链接显示、复制和二维码共享选择结果。客户 `subscription` 参数在切换格式时保持不变，服务端 `direction` 参数仍独立控制出口方向。服务端同时返回 `Vary: User-Agent` 和 `Cache-Control: no-store`，避免同一链接被缓存成另一客户端的格式。路径 token 和查询 token 都属于敏感凭据，访问日志应脱敏，不能公开分享。
+- 本次只改变分组下载入口和格式选择，未重做节点运行时身份。下载成功不保证节点仍接受静态 UUID；已有同步节点会清理静态 clients。重置分组下载 token 也不等于撤销已经下载的代理配置；管理员独立 UUID 与配套节点授权需要单独切换，不得把 UA 协商当成该功能已经完成。
+- 管理员中转节点存放在独立的 `relay_nodes` 表，通过 `/api/r/{token}` 提供独立的中转订阅链接（Clash/VLESS 格式协商同 `/api/s/{token}`），只在管理员「订阅」页展示和编辑。中转节点不进入客户 `/c/`、设备主人 `/d/`、线路 `/l/`、分组 `/s/` 或全量节点导出；重置中转 token 只使中转订阅链接失效，不影响节点自身连接。
 
 ### 自有设备免费订阅
 
@@ -73,7 +77,7 @@ flowchart LR
    ```
 
 6. 从 Prometheus 计费版本首次升级时，可信出口会重新启动 Xray，并写入 `/var/lib/hive/subscription-accounting-v1`。升级前运行周期的计数已经由旧 Prometheus 方案统计，不再整段补扣；切换前尚未采集的尾部流量需按业务需要核对。已使用 migration 25 累计计费的出口保持计数表、此标记和待确认快照，改用服务器凭据继续去重同步。不要删除这些数据来“清理缓存”。
-7. 为需要提供网关服务的设备绑定客户订阅。向客户发送 `https://<面板域名>/api/c/<token>`（VLESS 为 `.../vless`；`/c/` 是 Registry 端点，nginx 只把 `/api/` 前缀转发给后端），或在后台输入客户订阅链接后生成新的线路/分组链接；历史裸 `/l/`、`/s/` 链接不再可用。
+7. 为需要提供网关服务的设备绑定客户订阅。向客户发送 `https://<面板域名>/api/c/<token>`（VLESS 为 `.../vless`；`/c/` 是 Registry 端点，nginx 只把 `/api/` 前缀转发给后端），或在后台输入客户订阅链接后生成线路/分组过滤链接。线路 `/l/` 仍需客户凭据；裸 `/s/<分组token>` 是管理员免计量导出，不应当作客户计量链接分发。
 8. 验证普通设备 Token 调 `/servers/{mac}/accounting` 返回 401；调 `POST /nodes/{mac}/xray-users` 能取得自己线路上的用户并上报（回退模式）。验证普通节点和客户网关默认出现在订阅中；管理员关闭 `exit_enabled` 或设备所有者在门户关闭 `owner_exit_enabled` 后，节点应从订阅和网关上游候选中消失（最长等待一个 45 秒租约）。再验证有效订阅能连接出口；将测试订阅流量设为额度或到期后，确认现有长连接关闭；阻断出口到 Registry 的连接，确认租约到期后停止服务，再恢复网络验证恢复。
 
 正常流量配额重置保留累计计数位置，不会把历史流量重新扣到新额度中。

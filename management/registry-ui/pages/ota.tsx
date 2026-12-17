@@ -360,7 +360,7 @@ export default function OtaPage() {
                 <Plus className="mr-1 h-4 w-4" /> {t('createRollout')}
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={fetchRollouts} disabled={loading}>
+            <Button variant="outline" size="sm" onClick={fetchRollouts} disabled={loading} aria-label={tCommon('refresh')}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             </Button>
           </div>
@@ -368,7 +368,7 @@ export default function OtaPage() {
       />
 
       {error && (
-        <div className="mt-4 rounded-xl bg-md-error-container px-4 py-3 text-sm text-md-on-error-container">
+        <div role="alert" className="mt-4 rounded-xl bg-md-error-container px-4 py-3 text-sm text-md-on-error-container">
           {error}
         </div>
       )}
@@ -415,7 +415,7 @@ export default function OtaPage() {
                 <TableCell className="text-xs">{fmt.dateTime(ro.created_at)}</TableCell>
                 <TableCell>
                   <div className="flex gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => openDetail(ro.id)} disabled={detailLoading}>
+                    <Button variant="ghost" size="sm" aria-label={tCommon('viewDetails')} onClick={() => openDetail(ro.id)} disabled={detailLoading}>
                       <Eye className="h-4 w-4" />
                     </Button>
                     {user.can('ota:write') && (
@@ -456,16 +456,16 @@ export default function OtaPage() {
               <Input id="ota-url" value={formUrl} onChange={e => setFormUrl(e.target.value)} placeholder="https://..." />
             </div>}
             <div className="space-y-1.5">
-              <Label>SHA256</Label>
-              <Input disabled={!!uploadedName} value={formSha256} onChange={e => setFormSha256(e.target.value)} placeholder="64 hex chars" className="font-mono text-xs" />
+              <Label htmlFor="ota-sha256">SHA256</Label>
+              <Input id="ota-sha256" disabled={!!uploadedName} value={formSha256} onChange={e => setFormSha256(e.target.value)} placeholder="64 hex chars" className="font-mono text-xs" />
             </div>
             <div className="space-y-1.5">
-              <Label>{t('fieldNote')}</Label>
-              <Input value={formNote} onChange={e => setFormNote(e.target.value)} />
+              <Label htmlFor="ota-note">{t('fieldNote')}</Label>
+              <Input id="ota-note" value={formNote} onChange={e => setFormNote(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label>{t('fieldNodeMacs')}</Label>
-              <Input value={formNodeMacs} onChange={e => setFormNodeMacs(e.target.value)} placeholder={t('fieldNodeMacsHint')} />
+              <Label htmlFor="ota-node-macs">{t('fieldNodeMacs')}</Label>
+              <Input id="ota-node-macs" value={formNodeMacs} onChange={e => setFormNodeMacs(e.target.value)} placeholder={t('fieldNodeMacsHint')} />
               <p className="text-xs text-muted-foreground">{t('fieldNodeMacsHelp')}</p>
             </div>
           </div>
@@ -590,8 +590,8 @@ function AssignDialog({
         <DialogHeader><DialogTitle>{t('assignNodes')}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>{t('fieldNodeMacs')}</Label>
-            <Input value={nodeMacs} onChange={e => setNodeMacs(e.target.value)} placeholder={t('fieldNodeMacsHint')} />
+            <Label htmlFor="ota-assign-node-macs">{t('fieldNodeMacs')}</Label>
+            <Input id="ota-assign-node-macs" value={nodeMacs} onChange={e => setNodeMacs(e.target.value)} placeholder={t('fieldNodeMacsHint')} />
             <p className="text-xs text-muted-foreground">{t('fieldNodeMacsHelp')}</p>
           </div>
         </div>

@@ -57,13 +57,14 @@ type SubItem = handler_SubscriptionListItem;
 
 function UpstreamMultiSelect({
   candidates, selected, onChange, disabled, placeholder, emptyLabel,
-  searchableLabel, searchPlaceholder, hint, selectedLabel, notSelectedLabel,
+  searchableLabel, searchPlaceholder, hint, selectedLabel, notSelectedLabel, ariaLabel,
 }: {
   candidates: model_Node[];
   selected: string[];
   onChange: (macs: string[]) => void;
   disabled?: boolean;
   placeholder: string;
+  ariaLabel: string;
   emptyLabel: string;
   searchableLabel: (n: model_Node) => string;
   searchPlaceholder: string;
@@ -123,6 +124,7 @@ function UpstreamMultiSelect({
           variant="outline"
           size="sm"
           role="combobox"
+          aria-label={ariaLabel}
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-controls={open ? listboxId : undefined}
@@ -140,6 +142,7 @@ function UpstreamMultiSelect({
       <span id={hintId} className="sr-only">{hint}</span>
       <PopoverContent
         id={listboxId}
+        aria-label={ariaLabel}
         className="w-[260px] rounded-xl border border-border bg-popover p-0 elevation-2 animate-scale-in"
         align="start"
       >
@@ -647,6 +650,7 @@ function GatewayTable({
                       candidates={candidates}
                       selected={selectedUpstreams}
                       disabled={rowDisabled}
+                      ariaLabel={t('colUpstreams')}
                       placeholder={t('selectUpstreams')}
                       emptyLabel={t('noOtherNodes')}
                       searchableLabel={(c) => c.hostname || c.note || c.mac || '—'}
@@ -667,6 +671,7 @@ function GatewayTable({
                     subs={subs}
                     value={(n as { bound_subscription_id?: number }).bound_subscription_id ?? null}
                     disabled={rowDisabled}
+                    ariaLabel={t('colBoundSub')}
                     unboundLabel={t('subUnbound')}
                     searchPlaceholder={t('subSearch')}
                     emptyLabel={t('subNone')}
@@ -718,12 +723,13 @@ function boundSubLabel(s: SubItem): string {
 }
 
 function BoundSubSelect({
-  subs, value, disabled, unboundLabel, searchPlaceholder, emptyLabel, unbindLabel, onChange,
+  subs, value, disabled, unboundLabel, searchPlaceholder, emptyLabel, unbindLabel, onChange, ariaLabel,
 }: {
   subs: SubItem[];
   value: number | null;
   disabled?: boolean;
   unboundLabel: string;
+  ariaLabel: string;
   searchPlaceholder: string;
   emptyLabel: string;
   unbindLabel: string;
@@ -742,6 +748,7 @@ function BoundSubSelect({
           variant="outline"
           size="sm"
           role="combobox"
+          aria-label={ariaLabel}
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-controls={open ? listboxId : undefined}
@@ -757,6 +764,7 @@ function BoundSubSelect({
       </PopoverTrigger>
       <PopoverContent
         id={listboxId}
+        aria-label={ariaLabel}
         className="w-[300px] rounded-xl border border-border bg-popover p-0 elevation-2 animate-scale-in"
         align="start"
       >

@@ -115,7 +115,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("GET /subscription/clash", perm("subscription:read")(h.HandleSubscriptionClash))
 
 	// ── 公开订阅分组（无需认证）────────────────────────────────────────────
-	mux.HandleFunc("GET /s/{token}", h.HandlePublicGroupClash)
+	mux.HandleFunc("GET /s/{token}", h.HandlePublicGroupSubscription)
 	mux.HandleFunc("GET /d/{token}", h.HandleOwnerSubscriptionClash)
 	mux.HandleFunc("GET /d/{token}/vless", h.HandleOwnerSubscriptionVless)
 
@@ -126,6 +126,14 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/subscription-groups/{id}/nodes", perm("subscription:read")(h.HandleGetGroupNodes))
 	mux.HandleFunc("PUT /admin/subscription-groups/{id}/nodes", perm("subscription:write")(h.HandleSetGroupNodes))
 	mux.HandleFunc("POST /admin/subscription-groups/{id}/reset-token", perm("subscription:write")(h.HandleResetGroupToken))
+	// ── 管理员专用中转节点（不进入客户/线路/分组订阅）──────────────────────
+	mux.HandleFunc("GET /admin/relay-nodes", perm("subscription:read")(h.HandleListRelayNodes))
+	mux.HandleFunc("POST /admin/relay-nodes", perm("subscription:write")(h.HandleCreateRelayNode))
+	mux.HandleFunc("PATCH /admin/relay-nodes/{id}", perm("subscription:write")(h.HandleUpdateRelayNode))
+	mux.HandleFunc("DELETE /admin/relay-nodes/{id}", perm("subscription:write")(h.HandleDeleteRelayNode))
+	mux.HandleFunc("GET /admin/relay-subscription", perm("subscription:read")(h.HandleGetRelaySubscriptionToken))
+	mux.HandleFunc("POST /admin/relay-subscription/reset-token", perm("subscription:write")(h.HandleResetRelaySubscriptionToken))
+	mux.HandleFunc("GET /r/{token}", h.HandlePublicRelaySubscription)
 
 	// ── 线路管理 ──────────────────────────────────────────────────────────
 	mux.HandleFunc("GET /admin/lines", perm("line:read")(h.HandleListLines))

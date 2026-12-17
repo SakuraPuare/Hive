@@ -41,7 +41,12 @@
 | DELETE | /api/nodes/{mac} | 会话 `node:delete` 或 `ADMIN_API_SECRET` | 删除节点行及其 `device_credentials` |
 | GET | /api/subscription | 自动化凭证，或会话 `subscription:read` 再加 `?subscription=` | Base64 VLESS；`?direction=domestic` 为回国，空或 `overseas` 为出海 |
 | GET | /api/subscription/clash | 同上 | Clash/Mihomo YAML；方向参数相同。这两条导出路由也接受旧 `API_SECRET` 和 `?token=` |
-| GET | /api/s/{token} | 客户订阅 token / 分组 token | 订阅分组 Clash 配置：`?subscription=<客户Token>` 按客户额度与套餐过滤；`?token=<ADMIN_API_SECRET\|API_SECRET\|该分组 token>` 导出整组（节点 UUID，不计额度）；`?direction=domestic` 导出回国方向 |
+| GET | /api/s/{token} | 路径中的分组 token；可选客户订阅 token | 单一分组订阅入口：`format=clash` 返回 YAML，`format=vless` 返回 Base64 VLESS 链接列表；未指定时 v2rayN/v2rayNG UA 返回 VLESS，其余（含浏览器、空 UA）默认 Clash。`?subscription=<客户Token>` 保持客户套餐/额度过滤；`?direction=domestic` 选择回国方向，与格式独立 |
+| GET/POST | /api/admin/relay-nodes | 会话 `subscription:read` / `subscription:write` | 列出/创建管理员专用中转节点（可传 `url` 直接解析 `vless://` 链接） |
+| PATCH/DELETE | /api/admin/relay-nodes/{id} | 会话 `subscription:write` | 更新/删除中转节点 |
+| GET | /api/admin/relay-subscription | 会话 `subscription:read` | 取得管理员中转订阅 token |
+| POST | /api/admin/relay-subscription/reset-token | 会话 `subscription:write` | 重置中转订阅 token，旧链接立即失效 |
+| GET | /api/r/{token} | 路径中的中转订阅 token | 管理员专用中转订阅：只导出启用中的中转节点；`format` 与 UA 协商规则同 `/api/s/{token}`；不会进入客户、线路、分组或全量节点导出 |
 | GET | /api/prometheus-targets | 会话 `prometheus:read` 或 `ADMIN_API_SECRET` | Prometheus file_sd JSON |
 | GET | /api/labels | 会话 `label:read` 或 `ADMIN_API_SECRET` | 可打印标签 HTML |
 | GET | /api/portal/devices/{mac}/dashboard | 客户会话 | 网关节点 Mihomo 面板地址 + per-node secret |
@@ -352,6 +357,17 @@ proxies:
       headers:
         Host: hive-ccddeeff.example.com
 ```
+
+---
+
+## GET /api/r/{token}
+
+管理员专用中转订阅。中转节点存放在独立的 `relay_nodes` 表，不参与客户、线路、分组或全量节点导出；只有管理员面板（订阅页）和本接口可见。
+
+- 路径 token 来自 `GET /api/admin/relay-subscription`（迁移时生成，`POST .../reset-token` 轮换）。
+- 只导出 `enabled=1` 的中转节点；每个节点保留自己的 `uuid`、`server`、`port`、`sni`、`host`、`path`。
+- 格式协商与 `/api/s/{token}` 一致：`?format=clash` 返回 Clash/Mihomo YAML，`?format=vless` 返回 Base64 VLESS 链接；省略时 v2rayN/v2rayNG UA 返回 VLESS，其余默认 Clash。
+- 中转节点的 WS 路径可带 `?ed=N`（例如 `/ray?ed=2560`）：VLESS 链接原样保留，Clash 输出拆成 `ws-opts.path` 与 `max-early-data`。
 
 ---
 

@@ -207,8 +207,6 @@ function Input({
     )
   }
 
-  const hasAdornments =
-    Boolean(startIcon) || trailingSlots.length > 0
   const wireMessages = Boolean(error || helperText)
 
   // Padding to clear adornments. start: pl-10; trailing scaled by slot count.
@@ -236,16 +234,13 @@ function Input({
     />
   )
 
-  // Fast path: no adornments and no messages → render bare input so existing
-  // callers relying on className-based layout (e.g. data-table pl-10) are
-  // unaffected. Default height is now h-12 unless size='sm' / className override.
-  if (!hasAdornments && !wireMessages) {
-    return inputEl
-  }
-
+  // Always render the same wrapper tree so toggling adornments, clear button,
+  // or validation messages never remounts the input (which would drop focus).
+  // The input stays the first child of the relative box; overlays follow it.
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <div className="relative w-full">
+        {inputEl}
         {startIcon && (
           <span
             aria-hidden="true"
@@ -254,7 +249,6 @@ function Input({
             {startIcon}
           </span>
         )}
-        {inputEl}
         {trailingSlots.length > 0 && (
           <div className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5">
             {trailingSlots}

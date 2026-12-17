@@ -132,41 +132,27 @@ function SelectTrigger({
   /** Accessible label for the clear control. Override for i18n. */
   clearLabel?: string
 }) {
-  const handleClear = (e: React.SyntheticEvent) => {
+  const handleClear = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
     onClear?.()
   }
-  return (
+  const trigger = (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       data-size={size}
       data-loading={loading ? "" : undefined}
       aria-busy={loading || undefined}
       className={cn(
-        "group/select-trigger flex w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3.5 py-2 text-sm whitespace-nowrap transition-[color,box-shadow,background-color] duration-150 ease-[var(--ease-standard)] outline-none hover:bg-md-surface-container-high/50 focus-visible:border-md-primary focus-visible:ring-2 focus-visible:ring-md-primary/40 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/30 data-[placeholder]:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&[data-state=open]_[data-slot=select-chevron]]:rotate-180 [&_[data-slot=select-chevron]]:transition-transform [&_[data-slot=select-chevron]]:duration-200",
+        "group/select-trigger flex w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent pl-3.5 pr-3.5 py-2 text-sm whitespace-nowrap transition-[color,box-shadow,background-color] duration-150 ease-[var(--ease-standard)] outline-none hover:bg-md-surface-container-high/50 focus-visible:border-md-primary focus-visible:ring-2 focus-visible:ring-md-primary/40 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/30 data-[placeholder]:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground [&[data-state=open]_[data-slot=select-chevron]]:rotate-180 [&_[data-slot=select-chevron]]:transition-transform [&_[data-slot=select-chevron]]:duration-200",
         selectTriggerSizeClasses[size],
+        clearable && "peer pr-14",
         className
       )}
       {...props}
     >
       {children}
       <span className="flex shrink-0 items-center gap-1">
-        {clearable && !loading && (
-          <button
-            type="button"
-            data-slot="select-clear"
-            tabIndex={-1}
-            aria-label={clearLabel}
-            onPointerDown={handleClear}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") handleClear(e)
-            }}
-            className="pointer-events-auto -mr-1 flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-md-surface-container-highest hover:text-foreground group-data-[placeholder]/select-trigger:hidden"
-          >
-            <XIcon className="size-3.5" aria-hidden="true" />
-          </button>
-        )}
         {loading ? (
           <SelectSpinner />
         ) : (
@@ -180,6 +166,27 @@ function SelectTrigger({
         )}
       </span>
     </SelectPrimitive.Trigger>
+  )
+
+  if (!clearable) return trigger
+
+  // The clear control is a sibling of the trigger (never nested inside the
+  // trigger <button>) and hides itself while the trigger shows its placeholder.
+  return (
+    <div className="relative w-full min-w-0">
+      {trigger}
+      {!loading && (
+        <button
+          type="button"
+          data-slot="select-clear"
+          aria-label={clearLabel}
+          onClick={handleClear}
+          className="absolute right-8 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-md-surface-container-highest hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary/40 peer-data-[placeholder]:hidden"
+        >
+          <XIcon className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
   )
 }
 

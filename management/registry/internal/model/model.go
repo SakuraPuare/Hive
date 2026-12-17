@@ -100,6 +100,23 @@ const NodeCols = "n.mac, n.mac6, n.hostname, n.cf_url, n.tunnel_id, n.tailscale_
 // NodeColsPlain 用于不需要 JOIN 的场景
 const NodeColsPlain = "mac, mac6, hostname, cf_url, tunnel_id, tailscale_ip, easytier_ip, frp_port, xray_uuid, mesh_tunnel_id, mesh_ip, location, note, registered_at, last_seen, server_enabled, exit_enabled, owner_exit_enabled, exit_direction, subscription_sync, country, country_override, enabled, status, weight, region, gateway_enabled, gateway_direction, gateway_upstream_mode, gateway_upstream_nodes, bound_subscription_id, owner_customer_id, claimed_at"
 
+// RelayNode is an admin-only VLESS-over-WS relay endpoint (中转节点).
+// It lives outside nodes so it never enters customer, line or group exports.
+type RelayNode struct {
+	ID        uint   `json:"id" gorm:"primaryKey"`
+	Name      string `json:"name"`
+	UUID      string `json:"uuid"`
+	Server    string `json:"server"`
+	Port      int    `json:"port"`
+	SNI       string `json:"sni"`
+	Host      string `json:"host"`
+	Path      string `json:"path"`
+	Enabled   bool   `json:"enabled"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+	VLESSLink string `json:"vless_link,omitempty" gorm:"-"`
+}
+
 // ── User & Auth ──────────────────────────────────────────────────────────────
 
 type User struct {

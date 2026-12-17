@@ -126,10 +126,14 @@ type clashData struct {
 // node's own tunnel hostname, used for TLS SNI and the WebSocket Host header so
 // Cloudflare can still resolve which tunnel the request belongs to.
 type clashProxy struct {
-	Name   string
-	Server string
-	Host   string
-	UUID   string
+	Name      string
+	Server    string
+	Host      string
+	SNI       string
+	UUID      string
+	Port      int
+	Path      string
+	EarlyData int
 }
 
 type serviceGroup struct {
@@ -245,11 +249,29 @@ func buildFullClashYAML(title string, nodes []model.Node, opts clashOptions) str
 			continue
 		}
 		proxies = append(proxies, clashProxy{
-			Name:   yamlStr(buildNodeName(n)),
-			Server: dialHost(host, opts.PreferredHost),
-			Host:   host,
-			UUID:   uuid,
+			Name:      yamlStr(buildNodeName(n)),
+			Server:    dialHost(host, opts.PreferredHost),
+			Host:      host,
+			SNI:       host,
+			UUID:      uuid,
+			Port:      443,
+			Path:      "/" + opts.XrayPath,
+			EarlyData: 2560,
 		})
+	}
+
+	return renderClashYAML(title, direction, opts.XrayPath, proxies)
+}
+
+// buildRelayClashYAML renders the admin-only relay subscription. Relays are
+// overseas-style endpoints and never include customer/line/group nodes.
+func buildRelayClashYAML(title string, relays []model.RelayNode, opts clashOptions) string {
+	return renderClashYAML(title, DirectionOverseas, opts.XrayPath, relayProxies(relays))
+}
+
+func renderClashYAML(title, direction, xrayPath string, proxies []clashProxy) string {
+	if direction != DirectionDomestic {
+		direction = DirectionOverseas
 	}
 
 	serviceGroups := defaultServiceGroups
@@ -266,7 +288,7 @@ func buildFullClashYAML(title string, nodes []model.Node, opts clashOptions) str
 	data := clashData{
 		Title:           title,
 		Direction:       direction,
-		XrayPath:        opts.XrayPath,
+		XrayPath:        xrayPath,
 		Proxies:         proxies,
 		ServiceGroups:   serviceGroups,
 		RegionGroups:    regionGroups,

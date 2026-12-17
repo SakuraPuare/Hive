@@ -279,33 +279,6 @@ func (a *Auth) automationCredentials(r *http.Request) []string {
 	return out
 }
 
-// CheckGroupExportCredential reports whether the request carries a credential
-// that permits exporting one subscription group as an operator subscription
-// (node UUIDs, unmetered), rather than scoping it to a paid customer.
-//
-// Accepted: the group's own token (the value the panel has always called the
-// group link token), ADMIN_API_SECRET, and the legacy API_SECRET. All may
-// arrive as ?token= because mihomo proxy-providers and pasted links cannot set
-// headers.
-func (a *Auth) CheckGroupExportCredential(groupToken string, r *http.Request) bool {
-	if groupToken == "" {
-		return false
-	}
-	token, hasHeader := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !hasHeader || token == "" {
-		token = r.URL.Query().Get("token")
-	}
-	if token == "" {
-		return false
-	}
-	for _, c := range []string{groupToken, a.Config.AdminAPISecret, a.Config.APISecret} {
-		if c != "" && subtle.ConstantTimeCompare([]byte(token), []byte(c)) == 1 {
-			return true
-		}
-	}
-	return false
-}
-
 // groupExportCredentialValid reports whether token is one of the stored group
 // tokens. It is consulted only when the credential arrived as ?token= on an
 // export route, so a group link can never be replayed as a Bearer credential on
