@@ -35,19 +35,62 @@ func TestPrometheusTargets_Empty(t *testing.T) {
 	}
 }
 
-func TestPrometheusTargets_ExcludesPendingAndEmpty(t *testing.T) {
+func TestPrometheusTargets_PendingTailscaleStillEmitsEasyTier(t *testing.T) {
 	resetDB(t)
-	// insertTestNode sets tailscale_ip = '' → should be excluded
-	insertTestNode(t, "aabbccddee01")
-	// Also insert one with tailscale_ip = 'pending'
+	// tailscale_ip='pending' 只应跳过 Tailscale 腿，不能把 EasyTier 腿一起吞掉。
 	insertTestNode(t, "aabbccddee02")
-	testDB.Exec("UPDATE nodes SET tailscale_ip = 'pending' WHERE mac = ?", "aabbccddee02")
+	testDB.Exec("UPDATE nodes SET tailscale_ip = 'pending', easytier_ip = '172.20.1.43' WHERE mac = ?", "aabbccddee02")
+
+	resp := doJSON("GET", "/prometheus-targets", nil, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
+	arr := parseJSONArray(resp)
+	if len(arr) != 1 {
+		t.Fatalf("expected 1 target (easytier only), got %d", len(arr))
+	}
+	targets, ok := arr[0]["targets"].([]any)
+	if !ok || len(targets) != 1 || targets[0].(string) != "172.20.1.43:9100" {
+		t.Fatalf("expected easytier target 172.20.1.43:9100, got %v", arr[0]["targets"])
+	}
+	labels := arr[0]["labels"].(map[string]any)
+	if labels["transport"] != "easytier" {
+		t.Fatalf("transport=%v, want easytier", labels["transport"])
+	}
+}
+
+func TestPrometheusTargets_PendingTailscaleWithoutEasyTierEmitsNothing(t *testing.T) {
+	resetDB(t)
+	insertTestNode(t, "aabbccddee01")
+	testDB.Exec("UPDATE nodes SET tailscale_ip = '', easytier_ip = '' WHERE mac = ?", "aabbccddee01")
 
 	resp := doJSON("GET", "/prometheus-targets", nil, adminCookie())
 	assertStatus(t, resp, http.StatusOK)
 	arr := parseJSONArray(resp)
 	if len(arr) != 0 {
-		t.Fatalf("expected 0 targets (both excluded), got %d", len(arr))
+		t.Fatalf("expected 0 targets, got %d", len(arr))
+	}
+}
+
+func TestPrometheusTargets_WithBothTransports(t *testing.T) {
+	resetDB(t)
+	insertTestNode(t, "aabbccddee12")
+	testDB.Exec("UPDATE nodes SET tailscale_ip = '100.64.0.2', easytier_ip = '172.20.1.44' WHERE mac = ?", "aabbccddee12")
+
+	resp := doJSON("GET", "/prometheus-targets", nil, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
+	arr := parseJSONArray(resp)
+	if len(arr) != 2 {
+		t.Fatalf("expected 2 targets (tailscale + easytier), got %d", len(arr))
+	}
+	seen := map[string]string{}
+	for _, entry := range arr {
+		labels := entry["labels"].(map[string]any)
+		seen[labels["transport"].(string)] = entry["targets"].([]any)[0].(string)
+	}
+	if seen["tailscale"] != "host-aabbccddee12:9100" {
+		t.Fatalf("tailscale target=%q", seen["tailscale"])
+	}
+	if seen["easytier"] != "172.20.1.44:9100" {
+		t.Fatalf("easytier target=%q", seen["easytier"])
 	}
 }
 

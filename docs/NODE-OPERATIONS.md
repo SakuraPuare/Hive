@@ -321,7 +321,7 @@ ansible hive_nodes -m command -a "uptime"
 
 ### Prometheus 抓取
 
-Prometheus 在管理服务器上只听 `127.0.0.1:4230`。节点列表来自 Node Registry 的 `GET /prometheus-targets`（file_sd）。只包含 `enabled = 1`、`status = active`，且 `tailscale_ip` 既非空也不是 `pending` 的节点。每台先有一条 `hostname:9100`，标签 `transport=tailscale`，靠 Tailscale MagicDNS 解析。`easytier_ip` 以 `172.20.` 开头时再追加一条 `easytier_ip:9100`，`transport=easytier`。其余标签是 `hostname`、`cf_url`、`location`、`mac6`。
+Prometheus 在管理服务器上只听 `127.0.0.1:4230`。节点列表来自 Node Registry 的 `GET /prometheus-targets`（file_sd）。只包含 `enabled = 1`、`status = active` 的节点。两条腿独立判断：`tailscale_ip` 既非空也不是 `pending` 时吐一条 `hostname:9100`（`transport=tailscale`，靠 Tailscale MagicDNS 解析）；`easytier_ip` 以 `172.20.` 开头时再吐一条 `easytier_ip:9100`（`transport=easytier`）。没进 tailnet 的节点仍会被 EasyTier 腿抓到，不再完全无监控。其余标签是 `hostname`、`cf_url`、`location`、`mac6`。
 
 ```bash
 # 在管理服务器上查看抓取目标

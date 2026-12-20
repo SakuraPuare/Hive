@@ -283,8 +283,7 @@ func TestPullCommands_RedeliversRecentlySentCommand(t *testing.T) {
 
 func TestRegisterStoresTailscaleAddress(t *testing.T) {
 	// provision-node.sh sends the tailnet address on every register call. Dropping
-	// it left tailscale_ip='pending', and /prometheus-targets excludes that value,
-	// so a zero-touch node was never scraped.
+	// it left tailscale_ip='pending', so the node lost its Tailscale scrape target.
 	resetDB(t)
 	resp := doBearer("POST", "/nodes/register", map[string]any{
 		"mac": "aabbccddee71", "mac6": "ddee71", "hostname": "tailnet-node",

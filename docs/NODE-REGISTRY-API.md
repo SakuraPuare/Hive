@@ -383,7 +383,7 @@ curl -sf -H "Authorization: Bearer <ADMIN_API_SECRET>" \
     > /opt/hive/management/prometheus/targets/nodes.json
 ```
 
-只包含 `tailscale_ip` 不是 `pending` 也不是空串、且 `enabled = 1`、`status = active` 的节点。每个这样的节点至少有一条 Tailscale 目标（hostname 加 `:9100`）。`easytier_ip` 以 `172.20.` 开头时再加一条该 IP 的 `:9100` 目标。标签是 `hostname`、`cf_url`、`location`、`mac6`、`transport`（`tailscale` 或 `easytier`），没有 `instance`。
+只包含 `enabled = 1`、`status = active` 的节点。两条腿各自独立：`tailscale_ip` 不是 `pending` 也不是空串时吐一条 Tailscale 目标（hostname 加 `:9100`）；`easytier_ip` 以 `172.20.` 开头时再加一条该 IP 的 `:9100` 目标。`tailscale_ip='pending'` 只少吐 Tailscale 腿，不会吞掉 EasyTier 腿。标签是 `hostname`、`cf_url`、`location`、`mac6`、`transport`（`tailscale` 或 `easytier`），没有 `instance`。
 
 ```json
 [

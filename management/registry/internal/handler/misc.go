@@ -61,8 +61,7 @@ func (h *Handler) HandlePrometheusTargets(w http.ResponseWriter, r *http.Request
 	err := h.DB.Raw(`
 		SELECT hostname, tailscale_ip, easytier_ip, cf_url, location, mac6
 		FROM nodes
-		WHERE tailscale_ip != 'pending' AND tailscale_ip != ''
-		  AND enabled = 1 AND status = 'active'
+		WHERE enabled = 1 AND status = 'active'
 		ORDER BY hostname
 	`).Scan(&rows).Error
 	if err != nil {
@@ -70,9 +69,11 @@ func (h *Handler) HandlePrometheusTargets(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// 双路互备:每个节点吐两个 target —— Tailscale 与 EasyTier。
+	// 双路互备:每个节点最多吐两个 target —— Tailscale 与 EasyTier。
 	// transport 标签区分两条链路;probe 侧按 instance(=hostname)用 MAX 折叠,
 	// 任一链路通即判 online,且不重复计 cpu/mem 等指标。
+	// 两条腿各自独立判断: Tailscale 地址未就绪(pending/空)只少吐 Tailscale 腿,
+	// 不能连 EasyTier 腿一起吞掉 —— 否则没进 tailnet 的节点完全无监控。
 	// EasyTier target 仅当 easytier_ip 已迁到 172.20 段才吐(未迁节点天然灰度)。
 	targets := make([]PrometheusTarget, 0, len(rows)*2)
 	baseLabels := func(row prometheusNodeRow, transport string) map[string]string {
@@ -85,10 +86,12 @@ func (h *Handler) HandlePrometheusTargets(w http.ResponseWriter, r *http.Request
 		}
 	}
 	for _, row := range rows {
-		targets = append(targets, PrometheusTarget{
-			Targets: []string{row.Hostname + ":9100"},
-			Labels:  baseLabels(row, "tailscale"),
-		})
+		if row.TailscaleIP != "" && row.TailscaleIP != "pending" {
+			targets = append(targets, PrometheusTarget{
+				Targets: []string{row.Hostname + ":9100"},
+				Labels:  baseLabels(row, "tailscale"),
+			})
+		}
 		if strings.HasPrefix(row.EasytierIP, "172.20.") {
 			targets = append(targets, PrometheusTarget{
 				Targets: []string{row.EasytierIP + ":9100"},

@@ -25,7 +25,7 @@ features:
     details: 主机名随有线网卡 MAC 重算，重刷后不变。SSH 主机密钥和节点 xray UUID 在首启随机生成，并保存在数据分区。整卡重刷会换新的 SSH 主机密钥和 xray UUID，指纹变化后需要更新 known_hosts；只切换 A/B 根文件系统时这两项保留。
   - icon: 📊
     title: 注册后的监控
-    details: Registry 的 /prometheus-targets 提供 Prometheus file_sd 目标，只包含已启用、状态为 active、且 Tailscale 地址已就绪的节点。EasyTier 地址落在 172.20.0.0/16 时，还会加入该地址上的 node_exporter。Grafana 展示 Prometheus 抓到的指标。
+    details: Registry 的 /prometheus-targets 提供 Prometheus file_sd 目标，只包含已启用且状态为 active 的节点。Tailscale 地址就绪时加入 hostname 目标；EasyTier 地址落在 172.20.0.0/16 时总会加入该地址上的 node_exporter（没进 tailnet 也能被监控）。Grafana 展示 Prometheus 抓到的指标。
   - icon: 🛡️
     title: 节点安全基线
     details: UFW 默认拒绝入站和转发、允许出站。fail2ban 封禁 SSH 暴力破解和端口扫描。镜像安装并启用 auditd。unattended-upgrades 只安装发行版安全更新，且不自动重启。
