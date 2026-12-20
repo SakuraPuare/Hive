@@ -59,6 +59,9 @@ dns:
   fake-ip-filter:
     - '+.tailscale.com'
     - '+.tailscale.io'
+    # NTP 走 fake-ip 会让 chrony 把源钉在 198.18.x 上永远不同步（时钟漂移 → TLS 全挂）。
+    - '+.ntp.org'
+    - '+.ntp.ubuntu.com'
     - rule-set:private_domain
     - rule-set:cn_domain
   proxy-server-nameserver:
@@ -183,6 +186,8 @@ rules:
   # IPv6 同样要放行：auto-route 也接管 ::/1，EasyTier 对端的 v6 直连包
   # 会带着 TUN 的 v6 源地址进来，漏了它就被 MATCH/规则集 REJECT。
   - SRC-IP-CIDR,fdfe:dcba:9876::1/128,DIRECT
+  # NTP 永不进代理（UDP 123 走代理节点基本不回包，时钟错会让 TLS 全部失败）。
+  - DST-PORT,123,DIRECT
 {{ if eq .Direction "domestic" }}
   # 回国订阅：只把国内流量送进境内节点。对国内目标丢弃 QUIC，浏览器回落到
   # TCP 才能被只有 TCP 的 VLESS-WS 代理接住；其余流量一律直连。
