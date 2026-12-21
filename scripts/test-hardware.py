@@ -666,6 +666,11 @@ with (r/'downloads').open('a') as out:
         args = (self.root / 'core-args').read_text().split()
         self.assertIn('172.20.1.5/16', args)
         self.assertIn('s3cret', args)
+        # bind_device=true makes EasyTier open one connector socket per local
+        # address (including LAN/AP gateway IPs), spraying ARP/SYN-SENT noise
+        # on end1/wlan0 and spamming kernel ICMP warnings. Default it off.
+        self.assertIn('--bind-device', args)
+        self.assertEqual(args[args.index('--bind-device') + 1], 'false')
 
     def test_easytier_waits_for_provisioning_to_assign_its_ip(self):
         # 重新注册/重刷的设备开机时 node-info 里还没有 EASYTIER_IP，而 provision-node
@@ -1699,6 +1704,41 @@ exit 0
         info = (self.root / 'etc/hive/node-info').read_text()
         self.assertNotIn('GATEWAY_', info)
         self.assertIn('MAC=aabbccddeeff', info)
+
+    def test_gateway_route_bypasses_private_destinations(self):
+        # LAN↔LAN / upstream-LAN traffic must not hairpin through mihomo, while
+        # fake-IP 198.18.0.0/16 must still be TPROXY-ed for domain recovery.
+        for path in ['etc/hive', 'etc/mihomo', 'sys/class/net']:
+            (self.root / path).mkdir(parents=True, exist_ok=True)
+        (self.root / 'etc/hive/node-info').write_text(
+            'GATEWAY_WAN_IFACE=eth0\nGATEWAY_LAN_IFACES=eth1\n')
+        (self.root / 'etc/mihomo/config.yaml').write_text('mixed-port: 7890\n')
+        self.mock('nft', r'''#!/bin/sh
+if [ "$1" = "-f" ] && [ "$2" = "-" ]; then
+    cat > "$HIVE_TEST_ROOT/nft-table"
+fi
+exit 0
+''')
+        for name in ['ip', 'iptables', 'ip6tables']:
+            self.mock(name, '#!/bin/sh\nexit 0\n')
+        source = (BIN / 'hive-gateway-route').read_text()
+        for path in ['/etc/hive/', '/etc/mihomo/', '/etc/ufw/', '/sys/class/net/']:
+            source = source.replace(path, str(self.root) + path)
+
+        out = self.run_script(source, 0, 'start').stdout
+
+        self.assertIn('tproxy ifaces=eth1', out)
+        table = (self.root / 'nft-table').read_text()
+        private_rules = [
+            'ip daddr { 10.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } return',
+            'ip6 daddr { fc00::/7, fe80::/10 } return',
+        ]
+        for rule in private_rules:
+            self.assertIn(rule, table)
+            self.assertLess(table.index(rule), table.index('tproxy ip to'))
+        daddr_rules = [line.strip() for line in table.splitlines()
+                       if line.strip().startswith(('ip daddr', 'ip6 daddr'))]
+        self.assertFalse(any('198.18' in line for line in daddr_rules))
 
     def test_gateway_route_switch_matches_hive_gateway(self):
         # hive-gateway.sh disables only on off/0/false/no in any case; the TPROXY

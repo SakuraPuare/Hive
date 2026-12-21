@@ -73,10 +73,16 @@ fi
 
 echo "start-easytier: ${HOSTNAME} @ ${EASYTIER_IP}/16"
 
+# bind_device 默认 true：connector 会给每个本机地址（含 LAN 网关 10.42.x 和
+# 热点 10.42.x）各开一个绑定设备的 socket 去连公网 peer，在 end1/wlan0 上留下
+# 公网 IP 的 ARP FAILED/INCOMPLETE、SYN-SENT 噪声，并触发内核
+# "icmp: detected local route ... during ICMP sending" 刷屏。关掉后由内核按
+# 路由表选 WAN 口（end0）出站。
 exec /usr/local/bin/easytier-core \
     --network-name   "${EASYTIER_NETWORK_NAME}" \
     --network-secret "${EASYTIER_SECRET}" \
     "${PEER_ARGS[@]}" \
     --ipv4           "${EASYTIER_IP}/16" \
     --hostname       "${HOSTNAME}" \
+    --bind-device    false \
     --relay-network-whitelist "${EASYTIER_NETWORK_NAME}"

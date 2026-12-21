@@ -140,6 +140,12 @@ table inet $NFT_TABLE {
         # starves dnsmasq of DHCP and breaks AP clients before they get an IP.
         meta pkttype { broadcast, multicast } return
         udp dport { 67, 68, 546, 547 } return
+        # LAN-to-LAN, upstream LAN and other RFC1918/ULA destinations must stay
+        # on the kernel path: TPROXY-ing them hairpins them through mihomo and
+        # breaks them whenever mihomo is down. Fake-IP 198.18.0.0/16 is
+        # intentionally NOT exempt: it must reach mihomo for domain recovery.
+        ip daddr { 10.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } return
+        ip6 daddr { fc00::/7, fe80::/10 } return
         meta nfproto ipv4 iifname { $ifset } meta l4proto { tcp, udp } tproxy ip to :$PORT meta mark set $MARK accept
         meta nfproto ipv6 iifname { $ifset } meta l4proto { tcp, udp } tproxy ip6 to :$PORT meta mark set $MARK accept
     }
