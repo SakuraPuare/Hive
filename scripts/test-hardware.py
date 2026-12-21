@@ -1546,6 +1546,23 @@ sys.exit(1)
                 self.assertTrue((keyfiles / f'hive-lan-{expected_lan}.nmconnection').exists())
                 self.assertFalse((keyfiles / f'hive-lan-{expected_wan}.nmconnection').exists())
 
+    def test_gateway_lan_keyfile_does_not_pin_interface_mac(self):
+        # NM matches 802-3-ethernet.mac-address against the permanent MAC, while
+        # /sys/class/net/<iface>/address can be a systemd persistent cloned MAC
+        # (addr_assign_type=3). Pinning it makes the shared profile incompatible
+        # with the device, so LAN clients never get DHCP.
+        source = self.gateway_fixture(default_route='eth0')
+        lan = self.root / 'sys/class/net/eth1'
+        (lan / 'address').write_text('3a:c9:8a:cb:5a:87\n')
+
+        self.run_script(source)
+
+        kf = (self.root / 'etc/NetworkManager/system-connections/'
+              'hive-lan-eth1.nmconnection').read_text()
+        self.assertIn('interface-name=eth1\n', kf)
+        self.assertIn('method=shared\n', kf)
+        self.assertNotIn('mac-address', kf)
+
     def test_gateway_drops_lan_profile_from_the_former_lan_port(self):
         # A profile left on a port that later became WAN keeps method=shared and
         # autoconnect-priority=50; NM would turn the upstream port into a shared

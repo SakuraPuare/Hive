@@ -20,7 +20,6 @@ NODE_INFO="/etc/hive/node-info"
 KF_DIR="/etc/NetworkManager/system-connections"
 
 log() { echo "[$LOG_TAG] $*"; logger -t "$LOG_TAG" "$*" 2>/dev/null || true; }
-upper() { echo "$1" | tr 'a-f' 'A-F'; }
 
 # One-arm (bypass) gateway is WIP: single-NIC nodes exit without WAN/LAN. This
 # removes the rules a firmware that shipped the WIP implementation left behind
@@ -245,7 +244,11 @@ else
 fi
 
 # ── 6. 为每个 LAN 口写 NM keyfile（静态网关 + method=shared 自带 DHCP+NAT）──
-# $1=conn_id $2=uuid $3=iface $4=mac $5=ipv4_addr(含/24)
+# $1=conn_id $2=uuid $3=iface $4=ipv4_addr(含/24)
+# 不写 mac-address：NM 的 802-3-ethernet.mac-address 按永久 MAC 匹配，而
+# /sys/class/net/<iface>/address 可能是 systemd 99-default.link 的 persistent
+# 克隆 MAC（addr_assign_type=3），两者不同会导致 profile 被判不兼容、永不激活。
+# interface-name 已唯一绑定网卡。
 write_lan_kf() {
     local kf="$KF_DIR/$1.nmconnection"
     umask 077
@@ -255,27 +258,22 @@ write_lan_kf() {
         echo "interface-name=$3"
         echo "autoconnect=true"; echo "autoconnect-priority=50"
         echo
-        echo "[ethernet]"
-        echo "mac-address=$(upper "$4")"
-        echo
-        echo "[ipv4]"; echo "method=shared"; echo "address1=$5"
+        echo "[ipv4]"; echo "method=shared"; echo "address1=$4"
         echo
         echo "[ipv6]"; echo "method=ignore"
     } > "$kf"
     chmod 600 "$kf"; chown root:root "$kf"
-    log "已写入 $kf (addr=$5)"
+    log "已写入 $kf (addr=$4)"
 }
 
 declare -a LAN_DONE
 PRIMARY_LAN_IP="10.42.2.1"
 oct=2                                   # LAN 网段从 10.42.2.0/24 起（避开热点 10.42.0/1）
 for iface in "${LANS[@]}"; do
-    mac=$(cat "/sys/class/net/$iface/address" 2>/dev/null)
-    [ -n "$mac" ] || { log "$iface 无 MAC，跳过"; continue; }
     addr="10.42.${oct}.1/24"
     conn_id="hive-lan-${iface}"
     uuid=$(mkuuid "hive-lan-uuid-${iface}")
-    write_lan_kf "$conn_id" "$uuid" "$iface" "$mac" "$addr"
+    write_lan_kf "$conn_id" "$uuid" "$iface" "$addr"
     LAN_DONE+=("$iface")
     [ "$oct" -eq 2 ] && PRIMARY_LAN_IP="10.42.2.1"
     oct=$((oct+1))
