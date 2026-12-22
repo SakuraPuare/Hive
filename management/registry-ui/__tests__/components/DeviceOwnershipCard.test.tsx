@@ -58,7 +58,7 @@ describe('Device ownership card', () => {
 
   it('shows the bound customer and unbinds after confirmation', async () => {
     const onChanged = vi.fn();
-    const owned = { ...unowned, owner_customer_id: 2, claimed_at: '2026-12-21 15:36:40' };
+    const owned = { ...unowned, owner_customer_id: 2, claimed_at: '2026-12-21T15:36:40Z' };
     const after = { ...unowned, owner_customer_id: undefined, claimed_at: undefined };
     api.adminGetCustomer.mockResolvedValue({ customer: customers[0], subscriptions: [] });
     api.adminUnassignDevice.mockResolvedValue({ status: 'ok' });
@@ -68,6 +68,7 @@ describe('Device ownership card', () => {
     render(<DeviceOwnershipCard node={owned} onChanged={onChanged} />);
     expect(await screen.findByText('wuki')).toBeInTheDocument();
     expect(screen.getByText(/wuki@example\.com/)).toBeInTheDocument();
+    expect(screen.getByText(/2026/)).toBeInTheDocument();
     expect(api.adminGetCustomer).toHaveBeenCalledWith({ id: 2 });
 
     await userEventApi.click(screen.getByRole('button', { name: 'deviceOwnership.unbind' }));

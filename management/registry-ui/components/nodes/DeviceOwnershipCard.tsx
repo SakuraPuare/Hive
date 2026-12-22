@@ -31,6 +31,14 @@ import {
 import { Link2, UserCheck, UserX } from 'lucide-react';
 
 /**
+ * The registry may return timestamps as RFC3339 ("2026-12-21T15:36:40Z") or
+ * the legacy zone-less UTC layout ("2026-12-21 15:36:40"). Normalize both.
+ */
+function normalizeUtcTimestamp(value: string) {
+  return value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
+}
+
+/**
  * Operator view and controls for device ownership. The customer portal claims
  * devices with a claim code; this card lets an operator bind/unbind the same
  * owner_customer_id directly without logging in as a customer.
@@ -215,7 +223,7 @@ export function DeviceOwnershipCard({ node, onChanged }: {
                   {t('claimedAt')}
                 </span>
                 <span className="text-sm text-foreground">
-                  {fmt.dateTime(node.claimed_at.replace(' ', 'T') + 'Z')}
+                  {fmt.dateTime(normalizeUtcTimestamp(node.claimed_at))}
                 </span>
               </div>
             )}
