@@ -612,6 +612,9 @@ else
 fi
 
 if [ -n "$MESH_TUNNEL_ID" ]; then
+    # 只有真正使用 CF Mesh 才启动 warp-svc；镜像默认不再 enable（未用 Mesh 时
+    # 这个 daemon 会白占 200MB+ RSS，1GB 网关换页严重）。
+    systemctl enable --now warp-svc.service >/dev/null 2>&1 || true
     MESH_TOKEN=$(curl -s --connect-timeout 10 --max-time 30 \
         "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/warp_connector/${MESH_TUNNEL_ID}/token" \
         -H "Authorization: Bearer ${CF_API_TOKEN}" | jq -r '.result // empty')
@@ -629,6 +632,9 @@ if [ -n "$MESH_TUNNEL_ID" ]; then
     else
         echo "!!! Failed to get Mesh token (non-fatal)"
     fi
+else
+    # 没拿到 Mesh ID：确保镜像里残留的 warp-svc 不会空转。
+    systemctl disable --now warp-svc.service >/dev/null 2>&1 || true
 fi
 echo ">>> Mesh tunnel ID: ${MESH_TUNNEL_ID:-none}"
 echo ">>> Mesh IP: ${MESH_IP:-none}"

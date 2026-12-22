@@ -305,6 +305,27 @@ for iface in "${LAN_DONE[@]}"; do
         log "$conn_id nmcli up 失败（将由 autoconnect 重试）"
     fi
 done
+# NM shared dnsmasq 的上游跟着 mihomo 状态走；首次启动时 mihomo 可能已先跑，
+# 写完 conf 后脚本会 SIGHUP NM dnsmasq 使其生效（否则 LAN 客户端拿到的是
+# 上游路由器的 fake-IP，非 sniff 端口断）。
+if [ -x /usr/local/bin/hive-lan-dns.sh ]; then
+    /usr/local/bin/hive-lan-dns.sh --wait || true
+fi
+
+# warp-svc 只在真正启用 CF Mesh（MESH_TUNNEL_ID 非空且不是 none/pending）时
+# 才需要。1GB 网关上空转实测占 188–239MB RSS、换页 100–400MB，导致 Tailscale
+# SSH 超时；这里在网关启动路径上兜底关闭未用 Mesh 的 warp-svc。
+mesh_id=$(sed -n 's/^MESH_TUNNEL_ID=//p' "$NODE_INFO" 2>/dev/null | head -1)
+case "$mesh_id" in
+    ""|none|pending)
+        if command -v systemctl >/dev/null 2>&1; then
+            if systemctl is-active --quiet warp-svc 2>/dev/null ||
+               systemctl is-enabled --quiet warp-svc 2>/dev/null; then
+                systemctl disable --now warp-svc >/dev/null 2>&1 || true
+                log "未使用 CF Mesh（MESH_TUNNEL_ID=${mesh_id:-empty}），已停用 warp-svc"
+            fi
+        fi ;;
+esac
 
 log "完成。WAN=[$WAN] LAN=[${LAN_DONE[*]:-none}] 主 LAN IP=${PRIMARY_LAN_IP}"
 exit 0

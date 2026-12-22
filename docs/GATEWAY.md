@@ -159,6 +159,8 @@ rules:
 
 **WiFi 热点**：AP 是与代理网关独立的共享上网功能，没有订阅配置时连上热点也要有网。mihomo 不运行/无配置时 `hive-gateway-route` 不安装 tproxy 规则，热点客户端直连；dnsmasq 在 1053 不在听时改用公共 DNS（`hive-hotspot-dns`）。mihomo 正常时 dnsmasq 转发到 1053，客户端拿 fake-IP，连接被 tproxy 接管。registry 的 blocked 配置用 `MATCH,直连` 放行热点；节点侧那份兜底才写 `SRC-IP-CIDR,10.42.0.0/24` 和 `10.42.1.0/24` 的 `DIRECT`。热点脚本仍保留“旧 `hive-subscription` DROP 存在时插双向放行”的兼容分支，只用于升级窗口。细节见 [HOTSPOT.md](HOTSPOT.md)。
 
+**有线 LAN DNS**：NM `method=shared` 的 dnsmasq 同样由 `hive-lan-dns.sh` 管理上游（`/etc/NetworkManager/dnsmasq-shared.d/10-hive-lan.conf`）：mihomo 在跑时写 `no-resolv` + `server=127.0.0.1#1053`，否则回退 `223.5.5.5`/`119.29.29.29`。脚本由 `hive-gateway.sh`（LAN 启动后）和 `hive-mihomo.service` 的 ExecStartPost/ExecStopPost 触发。dnsmasq 的 SIGHUP 不会重读 `--conf-dir`，脚本通过让 NM 重新拉起 shared dnsmasq 进程生效。没有这份配置时客户端会拿到上游路由器的 fake-IP，SSH/SMTP 等非 sniff 端口无法还原域名而失败。
+
 **Tailscale 域名必须排除出 fake-IP**：`tailscaled` 的控制面连接绑定在物理网卡地址上（`--accept-dns=false` 也一样），实测 `SYN-SENT 192.168.5.222:36686 -> 198.18.0.20:443`——fake-IP 只有"源地址 198.18.0.1、走 TUN"的流量才有反向映射，绑定端0 的 SYN 直接出公网，于是注册 10s 超时、节点永远进不了 tailnet。安装配置时会向 `dns.fake-ip-filter` 补 `'+.tailscale.com'`/`'+.tailscale.io'`（真实地址仍按域名走规则分流）。
 
 另外 `dns.respect-rules` 会被强制改成 `false`（旧交付配置里它是 `true`）：否则 mihomo 自己的 DoH 也要过规则引擎，旧固件 fail-closed 时实测 `[TCP] mihomo --> 223.5.5.5:443 match Match using REJECT`，解析全灭、节点永久离线。直连兜底下发后该风险消失，但旧配置仍可能在升级窗口内被使用。

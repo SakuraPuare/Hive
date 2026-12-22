@@ -258,7 +258,7 @@ Mesh 是可选通道，失败不中止置备。名称同样是 `hive-<mac6>`：
 3. 创建后取 token，执行 `warp-cli connector new` 和 `warp-cli connect`。
 4. `warp-cli status` 里解析出的地址记入变量 `MESH_IP`，供最后的注册正文使用。
 
-镜像构建时已经 enable `warp-svc`。`/var/lib/cloudflare-warp` 也在 `hive-data` 的绑定列表里。
+镜像不再默认 enable `warp-svc`：`provision-node.sh` 只有在确定 `MESH_TUNNEL_ID` 后才 `systemctl enable --now warp-svc.service`，没有 Mesh 时则 `disable --now`（未用 Mesh 的 1GB 网关上空转会白占 200MB+ RSS 和 swap）。`/var/lib/cloudflare-warp` 也在 `hive-data` 的绑定列表里。
 
 ---
 

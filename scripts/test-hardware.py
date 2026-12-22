@@ -1489,6 +1489,10 @@ case " $* " in *" -C "*) exit 1;; esac
 exit 0
 ''')
         self.mock('sysctl', '#!/bin/sh\nexit 0\n')
+        self.mock('systemctl', r'''#!/bin/sh
+echo "$@" >> "$HIVE_TEST_ROOT/systemctl-calls"
+exit 0
+''')
         self.mock('nmcli', r'''#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
@@ -1531,6 +1535,8 @@ sys.exit(1)
         source = (BIN / 'hive-gateway.sh').read_text()
         for path in ['/etc/NetworkManager/system-connections', '/etc/hive', '/etc/sysctl.d', '/run/', '/sys/class/net']:
             source = source.replace(path, str(self.root) + path)
+        source = source.replace('/usr/local/bin/hive-lan-dns.sh',
+                                str(self.root / 'usr/local/bin/hive-lan-dns.sh'))
         return source
 
     def test_gateway_named_wan_precedes_up_lan_but_not_route_or_pin(self):
@@ -1704,6 +1710,103 @@ exit 0
         info = (self.root / 'etc/hive/node-info').read_text()
         self.assertNotIn('GATEWAY_', info)
         self.assertIn('MAC=aabbccddeeff', info)
+
+    def lan_dns_fixture(self):
+        for path in ['etc/hive', 'etc/mihomo', 'etc/NetworkManager/dnsmasq-shared.d']:
+            (self.root / path).mkdir(parents=True, exist_ok=True)
+        (self.root / 'etc/hive/node-info').write_text('GATEWAY_LAN_IFACES=eth1\n')
+        (self.root / 'etc/mihomo/config.yaml').write_text('mixed-port: 7890\n')
+        (self.root / 'mihomo-substate').write_text('running\n')
+        (self.root / 'dns1053').touch()
+        self.mock('logger', '#!/bin/sh\nexit 0\n')
+        self.mock('iptables', '#!/bin/sh\nexit 1\n')
+        self.mock('ss', r'''#!/usr/bin/env python3
+import os
+from pathlib import Path
+if (Path(os.environ['HIVE_TEST_ROOT'])/'dns1053').exists():
+    print('UNCONN 0 0 0.0.0.0:1053 0.0.0.0:*')
+''')
+        self.mock('systemctl', r'''#!/usr/bin/env python3
+import os
+from pathlib import Path
+r = Path(os.environ['HIVE_TEST_ROOT'])
+sub = r/'mihomo-substate'
+print(sub.read_text().strip() if sub.exists() else 'dead')
+''')
+        self.mock('pkill', r'''#!/bin/sh
+echo "$@" >> "$HIVE_TEST_ROOT/pkill-calls"
+''')
+        source = (BIN / 'hive-lan-dns.sh').read_text()
+        for path in ['/etc/hive/', '/etc/mihomo/', '/etc/NetworkManager/dnsmasq-shared.d']:
+            source = source.replace(path, str(self.root) + path)
+        return source
+
+    def test_lan_dns_forwards_to_mihomo_and_reloads_nm_dnsmasq(self):
+        source = self.lan_dns_fixture()
+        self.run_script(source)
+        conf = (self.root / 'etc/NetworkManager/dnsmasq-shared.d/'
+                '10-hive-lan.conf').read_text()
+        self.assertIn('no-resolv\n', conf)
+        self.assertIn('server=127.0.0.1#1053\n', conf)
+        self.assertNotIn('223.5.5.5', conf)
+        calls = (self.root / 'pkill-calls').read_text()
+        self.assertIn('-TERM -f', calls)
+        self.assertIn('dnsmasq', calls)
+
+    def test_lan_dns_falls_back_to_public_dns_without_mihomo_or_when_gated(self):
+        source = self.lan_dns_fixture()
+        (self.root / 'mihomo-substate').write_text('stop-post\n')
+        (self.root / 'dns1053').unlink()
+        self.run_script(source)
+        conf = (self.root / 'etc/NetworkManager/dnsmasq-shared.d/'
+                '10-hive-lan.conf').read_text()
+        self.assertNotIn('127.0.0.1#1053', conf)
+        self.assertIn('server=223.5.5.5\n', conf)
+        self.assertIn('server=119.29.29.29\n', conf)
+        # 门禁生效（旧固件 LAN 直连）时同样不能把客户端 DNS 指向 mihomo。
+        (self.root / 'mihomo-substate').write_text('running\n')
+        (self.root / 'dns1053').touch()
+        self.mock('iptables', '#!/bin/sh\nexit 0\n')
+        self.run_script(source)
+        conf = (self.root / 'etc/NetworkManager/dnsmasq-shared.d/'
+                '10-hive-lan.conf').read_text()
+        self.assertNotIn('127.0.0.1#1053', conf)
+
+    def test_lan_dns_does_nothing_without_gateway_lan(self):
+        source = self.lan_dns_fixture()
+        (self.root / 'etc/hive/node-info').write_text('MAC=aabbccddeeff\n')
+        self.run_script(source)
+        self.assertFalse((self.root / 'etc/NetworkManager/dnsmasq-shared.d/'
+                          '10-hive-lan.conf').exists())
+
+    def test_gateway_wires_lan_dns_and_disables_unused_warp(self):
+        source = self.gateway_fixture(default_route='eth0')
+        helper = self.root / 'usr/local/bin/hive-lan-dns.sh'
+        helper.parent.mkdir(parents=True, exist_ok=True)
+        helper.write_text('#!/bin/sh\necho "$@" >> "$HIVE_TEST_ROOT/lan-dns-calls"\n')
+        helper.chmod(0o755)
+        (self.root / 'etc/hive/node-info').write_text(
+            'MAC=aabbccddeeff\nMESH_TUNNEL_ID=none\n')
+
+        self.run_script(source)
+
+        self.assertIn('--wait', (self.root / 'lan-dns-calls').read_text())
+        self.assertIn('disable --now warp-svc',
+                      (self.root / 'systemctl-calls').read_text())
+        # 真正启用了 CF Mesh 的节点不能关 warp-svc。
+        (self.root / 'etc/hive/node-info').write_text(
+            'MAC=aabbccddeeff\nMESH_TUNNEL_ID=6f9d1a2b-3c4e-5f60-7182-93a4b5c6d7e8\n')
+        (self.root / 'systemctl-calls').write_text('')
+        self.run_script(source)
+        self.assertNotIn('warp-svc',
+                         (self.root / 'systemctl-calls').read_text())
+
+    def test_warp_svc_is_only_enabled_for_mesh_nodes(self):
+        image = (REPO / 'armbian-build/userpatches/customize-image.sh').read_text()
+        self.assertNotIn('systemctl enable warp-svc.service', image)
+        provision = (BIN / 'provision-node.sh').read_text()
+        self.assertIn('systemctl enable --now warp-svc.service', provision)
+        self.assertIn('systemctl disable --now warp-svc.service', provision)
 
     def test_gateway_route_bypasses_private_destinations(self):
         # LAN↔LAN / upstream-LAN traffic must not hairpin through mihomo, while

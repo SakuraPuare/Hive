@@ -520,7 +520,8 @@ systemctl enable tailscaled.service   # daemon 预启动，tailscale up 由 prov
 # network-online.target 必须真的等联网：否则 frpc/easytier/mihomo/provision-node 上的
 # After=network-online.target 全是摆设。连通性等待由 drop-in 里的 nm-online 实现。
 systemctl enable NetworkManager-wait-online.service
-systemctl enable warp-svc.service    # WARP daemon 预启动，warp-cli 注册由 provision 执行
+# warp-svc 只在 CF Mesh 节点才需要：provision-node.sh 在确定 MESH_TUNNEL_ID 后
+# 才 enable --now；默认启用会让未用 Mesh 的 1GB 网关白占 200MB+ 内存与 swap。
 systemctl enable prometheus-node-exporter.service
 systemctl enable xray.service hive-xray-prepare.service hive-gateway-route.service
 # nginx：禁用默认站点，启用 hive 站点
