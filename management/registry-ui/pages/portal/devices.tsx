@@ -636,7 +636,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                     <TableCell className="text-sm text-muted-foreground">
                       {d.gateway_enabled
                         ? (d.bound_admin_subscription_id
-                            ? (adminMode ? t('subscriptionAdminLabel', { name: adminSubLabel(d.bound_admin_subscription_id) }) : t('subscriptionAdminGeneric'))
+                            ? (adminMode ? adminSubLabel(d.bound_admin_subscription_id) : t('subscriptionAdminGeneric'))
                             : d.bound_subscription_id ? subscriptionLabel(d.bound_subscription_id) : t('subscriptionUnbound'))
                         : '—'}
                     </TableCell>
@@ -1031,11 +1031,11 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                 value={selectedSubID}
                 onChange={(e) => setSelectedSubID(e.target.value)}
               >
-                <option value="">{t('subscriptionSelectPlaceholder')}</option>
+                <option value="">{adminMode ? t('subscriptionAdminSelectPlaceholder') : t('subscriptionSelectPlaceholder')}</option>
                 {adminMode
                   ? adminSubOptions.map((s) => (
                       <option key={s.id} value={s.id ?? ''}>
-                        {t('subscriptionAdminOption', { name: s.name || t('subscriptionAdminFallback', { id: s.id ?? 0 }) })}
+                        {s.name || t('subscriptionAdminFallback', { id: s.id ?? 0 })}
                       </option>
                     ))
                   : activeSubscriptions.map((s) => (
