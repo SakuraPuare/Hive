@@ -5,7 +5,7 @@ import { AdminService, type model_Customer, type model_Node } from '@/src/genera
 import { sessionApi } from '@/lib/openapi-session';
 import { getErrorMessage } from '@/lib/i18n';
 import { useCurrentUser } from '@/lib/auth';
-import { useFormat } from '@/lib/format';
+import { normalizeUtcTimestamp, useFormat } from '@/lib/format';
 import { useToast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,14 +29,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Link2, UserCheck, UserX } from 'lucide-react';
-
-/**
- * The registry may return timestamps as RFC3339 ("2026-12-21T15:36:40Z") or
- * the legacy zone-less UTC layout ("2026-12-21 15:36:40"). Normalize both.
- */
-function normalizeUtcTimestamp(value: string) {
-  return value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
-}
 
 /**
  * Operator view and controls for device ownership. The customer portal claims

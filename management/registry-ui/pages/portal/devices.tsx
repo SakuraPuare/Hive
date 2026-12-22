@@ -9,7 +9,7 @@ import { getErrorMessage } from '@/lib/i18n';
 import { mihomoPanelUrl, type DashboardInfo } from '@/lib/mihomo-panel';
 import { AdminService, PortalService } from '@/src/generated/client';
 import type { model_Customer, model_Node, model_DeviceCommand, handler_PortalDevice } from '@/src/generated/client';
-import { useFormat } from '@/lib/format';
+import { normalizeUtcTimestamp, useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
@@ -625,9 +625,9 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                         </div>
                       ) : '—'}
                     </TableCell>
-                    {/* last_seen / claimed_at are zone-less UTC ("YYYY-MM-DD HH:MM:SS"). */}
-                    <TableCell className="text-sm text-muted-foreground">{d.last_seen ? fmt.dateTime(d.last_seen.replace(' ', 'T') + 'Z') : '—'}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{d.claimed_at ? fmt.dateTime(d.claimed_at.replace(' ', 'T') + 'Z') : '—'}</TableCell>
+                    {/* last_seen / claimed_at are RFC3339 or zone-less UTC timestamps. */}
+                    <TableCell className="text-sm text-muted-foreground">{d.last_seen ? fmt.dateTime(normalizeUtcTimestamp(d.last_seen)) : '—'}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{d.claimed_at ? fmt.dateTime(normalizeUtcTimestamp(d.claimed_at)) : '—'}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
                         <Button variant="ghost" size="sm" disabled={!d.mac}

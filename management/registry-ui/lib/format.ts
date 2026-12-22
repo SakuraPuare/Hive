@@ -11,6 +11,11 @@ import { useLocale } from '@/lib/locale';
  */
 const LOCALE_TAG: Record<string, string> = { zh: 'zh-CN', en: 'en-US' };
 
+/** Registry timestamps may be RFC3339 or zone-less UTC ("YYYY-MM-DD HH:MM:SS"). */
+export function normalizeUtcTimestamp(value: string): string {
+  return value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
+}
+
 function toDate(input: string | number | Date | null | undefined): Date | null {
   if (input == null || input === '') return null;
   const d = input instanceof Date ? input : new Date(input);
