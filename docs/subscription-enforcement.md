@@ -31,7 +31,7 @@
 - 面板提供“自动（默认 Clash）/Clash / Mihomo/VLESS”选择；链接显示、复制和二维码共享选择结果。客户 `subscription` 参数在切换格式时保持不变，服务端 `direction` 参数仍独立控制出口方向。服务端同时返回 `Vary: User-Agent` 和 `Cache-Control: no-store`，避免同一链接被缓存成另一客户端的格式。路径 token 和查询 token 都属于敏感凭据，访问日志应脱敏，不能公开分享。
 - 本次只改变分组下载入口和格式选择，未重做节点运行时身份。下载成功不保证节点仍接受静态 UUID；已有同步节点会清理静态 clients。重置分组下载 token 也不等于撤销已经下载的代理配置；管理员独立 UUID 与配套节点授权需要单独切换，不得把 UA 协商当成该功能已经完成。
 - 管理员中转节点存放在独立的 `relay_nodes` 表，通过 `/api/r/{token}` 提供独立的中转订阅链接（Clash/VLESS 格式协商同 `/api/s/{token}`），只在管理员「订阅」页展示和编辑。中转节点不进入客户 `/c/`、设备主人 `/d/`、线路 `/l/`、分组 `/s/` 或全量节点导出；重置中转 token 只使中转订阅链接失效，不影响节点自身连接。
-- 自 migration 43 起有独立的管理员订阅 `admin_subscriptions`（默认 seed 一条「管理员订阅」）：不计费、不过期、不限客户套餐线路。网关节点绑定列 `nodes.bound_admin_subscription_id`（与客户订阅互斥）；绑定时网关用该订阅的独立 UUID，上游池是互补方向上所有启用的出口节点，不再受 `plan_lines` 限制。出口节点在 `/nodes/{mac}/xray-users` 与 `/servers/{mac}/accounting` 中额外下发启用中的管理员订阅身份 `admin-<id>`；它不匹配 `sub-<id>` 计费规则，不扣任何客户订阅流量、不占设备名额，节点代理的统计查询只采集 `sub-*` 因此不会出现在流量上报里。管理员在「我的设备」页的订阅配置中选择管理员订阅并下发（`PUT /admin/my-devices/{mac}/admin-subscription`），普通客户门户仍只能绑定自己的客户套餐订阅。
+- 管理员订阅就是订阅页的**订阅分组**（`subscription_groups`：如全局、405 线路、109 线路、6楼、1809、仓库）。migration 44 为每个分组增加专属 `xray_uuid`，网关节点绑定列 `nodes.bound_admin_group_id`（与客户订阅互斥）。绑定后网关用该分组的 UUID，上游池限定为该分组节点（`subscription_group_nodes`）且仍按互补方向/启用出口过滤，不受客户 `plan_lines` 或套餐额度限制、不过期不计费。分组内出口节点在 `/nodes/{mac}/xray-users` 与 `/servers/{mac}/accounting` 中额外下发 `group-<id>` 身份（仅当有设备绑定该分组时）；它不匹配 `sub-<id>` 计费规则，不扣任何客户订阅流量、不占设备名额，节点代理的统计查询只采集 `sub-*` 因此不会出现在流量上报里。旧镜像节点仍用节点自身静态 UUID。管理员在「我的设备」页的订阅配置中选择管理员订阅分组并下发（`PUT /admin/my-devices/{mac}/admin-subscription`，请求体 `group_id`），普通客户门户仍只能绑定自己的客户套餐订阅。
 
 ### 自有设备免费订阅
 

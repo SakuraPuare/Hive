@@ -52,7 +52,7 @@ func (h *Handler) HandleAdminAssignDevice(w http.ResponseWriter, r *http.Request
 	now := time.Now().UTC().Format(model.TimeLayout)
 	res := h.DB.Exec(
 		"UPDATE nodes SET bound_subscription_id = IF(owner_customer_id = ?, bound_subscription_id, NULL), "+
-			"bound_admin_subscription_id = IF(owner_customer_id = ?, bound_admin_subscription_id, NULL), "+
+			"bound_admin_group_id = IF(owner_customer_id = ?, bound_admin_group_id, NULL), "+
 			"owner_exit_enabled = IF(owner_customer_id = ?, owner_exit_enabled, 1), "+
 			"owner_access_token = IF(owner_customer_id = ?, owner_access_token, NULL), "+
 			"owner_xray_uuid = IF(owner_customer_id = ?, owner_xray_uuid, NULL), "+
@@ -104,7 +104,7 @@ func (h *Handler) HandleAdminAssignDevice(w http.ResponseWriter, r *http.Request
 func (h *Handler) HandleAdminUnassignDevice(w http.ResponseWriter, r *http.Request) {
 	mac := r.PathValue("mac")
 	res := h.DB.Exec(
-		"UPDATE nodes SET owner_customer_id = NULL, claimed_at = NULL, bound_subscription_id = NULL, bound_admin_subscription_id = NULL, owner_exit_enabled = 1, owner_access_token = NULL, owner_xray_uuid = NULL WHERE mac = ?", mac,
+		"UPDATE nodes SET owner_customer_id = NULL, claimed_at = NULL, bound_subscription_id = NULL, bound_admin_group_id = NULL, owner_exit_enabled = 1, owner_access_token = NULL, owner_xray_uuid = NULL WHERE mac = ?", mac,
 	)
 	if res.Error != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+res.Error.Error())

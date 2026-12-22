@@ -19,7 +19,7 @@ const mockListCustomers = vi.fn();
 vi.mock('@/src/generated/client', () => ({
   AdminService: {
     adminListCustomers: (...args: unknown[]) => mockListCustomers(...args),
-    listAdminSubscriptions: (...args: unknown[]) => mockListAdminSubs(...args),
+    adminListSubscriptionGroups: (...args: unknown[]) => mockListAdminSubs(...args),
     bindMyDeviceAdminSubscription: (...args: unknown[]) => mockBindAdminSub(...args),
     unbindMyDeviceAdminSubscription: (...args: unknown[]) => mockUnbindAdminSub(...args),
   },
@@ -49,10 +49,10 @@ const device = {
   exit_enabled: true,
   owner_exit_enabled: true,
   bound_subscription_id: undefined,
-  bound_admin_subscription_id: undefined,
+  bound_admin_group_id: undefined,
   last_seen: '2026-12-22 06:00:00',
 };
-const adminSub = { id: 1, name: '管理员订阅', enabled: true };
+const adminSub = { id: 1, name: '全局', node_count: 11 };
 
 describe('Admin my devices page', () => {
   beforeEach(() => {
@@ -86,7 +86,7 @@ describe('Admin my devices page', () => {
 
     await waitFor(() => expect(mockBindAdminSub).toHaveBeenCalledWith({
       mac: device.mac,
-      requestBody: { admin_subscription_id: 1 },
+      requestBody: { group_id: 1 },
     }));
     expect(mockBindSubscription).not.toHaveBeenCalled();
   });

@@ -74,7 +74,7 @@ const DEFAULT_HOTSPOT_CONFIG: HotspotConfig = {
   ssid2g: '', ssid5g: '', psk: '', country: 'CN', channel5g: '149', width5g: '80', preferBand: '5',
 };
 
-type AdminSubscriptionOption = { id?: number; name?: string; enabled?: boolean };
+type AdminSubscriptionOption = { id?: number; name?: string; node_count?: number };
 
 // 命令状态 → chip 样式。pending/sent=进行中，done=成功，failed/expired=失败。
 function CommandStatusChip({ status }: { status?: string }) {
@@ -184,7 +184,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     let active = true;
     const loadAdminSubs = async () => {
       try {
-        const data = await sessionApi(AdminService.listAdminSubscriptions());
+        const data = await sessionApi(AdminService.adminListSubscriptionGroups());
         if (active) setAdminSubs(data ?? []);
       } catch {
         if (active) setAdminSubs([]);
@@ -390,7 +390,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
       if (adminMode) {
         await portalSessionApi(AdminService.bindMyDeviceAdminSubscription({
           mac: subDevice.mac!,
-          requestBody: { admin_subscription_id: subscriptionID },
+          requestBody: { group_id: subscriptionID },
         }));
       } else {
         await portalSessionApi(PortalService.portalBindDeviceSubscription({
@@ -528,9 +528,9 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     const sub = adminSubs.find((s) => s.id === id);
     return sub?.name || t('subscriptionAdminFallback', { id });
   };
-  const adminSubOptions = adminSubs.filter((s) => s.enabled !== false);
+  const adminSubOptions = adminSubs;
   const dialogSubOptions = adminMode ? adminSubOptions : activeSubscriptions;
-  const subDialogBoundID = adminMode ? (subDevice?.bound_admin_subscription_id ?? null) : (subDevice?.bound_subscription_id ?? null);
+  const subDialogBoundID = adminMode ? (subDevice?.bound_admin_group_id ?? null) : (subDevice?.bound_subscription_id ?? null);
   const subDialogBoundLabel = adminMode ? adminSubLabel(subDialogBoundID) : subscriptionLabel(subDialogBoundID);
 
   const dashboard = dashInfo?.mac === dashDevice?.mac ? dashInfo : null;
@@ -635,8 +635,8 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {d.gateway_enabled
-                        ? (d.bound_admin_subscription_id
-                            ? (adminMode ? adminSubLabel(d.bound_admin_subscription_id) : t('subscriptionAdminGeneric'))
+                        ? (d.bound_admin_group_id
+                            ? (adminMode ? adminSubLabel(d.bound_admin_group_id) : t('subscriptionAdminGeneric'))
                             : d.bound_subscription_id ? subscriptionLabel(d.bound_subscription_id) : t('subscriptionUnbound'))
                         : '—'}
                     </TableCell>
@@ -1035,7 +1035,10 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                 {adminMode
                   ? adminSubOptions.map((s) => (
                       <option key={s.id} value={s.id ?? ''}>
-                        {s.name || t('subscriptionAdminFallback', { id: s.id ?? 0 })}
+                        {t('subscriptionAdminOption', {
+                          name: s.name || t('subscriptionAdminFallback', { id: s.id ?? 0 }),
+                          count: s.node_count ?? 0,
+                        })}
                       </option>
                     ))
                   : activeSubscriptions.map((s) => (

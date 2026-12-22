@@ -4,9 +4,12 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"hive/registry/internal/model"
 )
 
-func TestAdminSubscriptionBindingAndGateway(t *testing.T) {
+func TestAdminSubscriptionGroupBindingAndGateway(t *testing.T) {
 	resetDB(t)
 	cid := insertTestCustomer(t, "admin-sub-owner@example.com")
 	mustExec(t, "UPDATE users SET customer_id = ? WHERE username = 'admin'", cid)
@@ -18,27 +21,33 @@ func TestAdminSubscriptionBindingAndGateway(t *testing.T) {
 	portalGatewayNode(t, gw, cid)
 	mustExec(t, "UPDATE nodes SET subscription_sync = 1, country = 'US', gateway_direction = 'global' WHERE mac = ?", gw)
 
-	var adminUUID string
-	if err := testDB.Raw("SELECT xray_uuid FROM admin_subscriptions WHERE id = 1").Scan(&adminUUID).Error; err != nil || adminUUID == "" {
-		t.Fatalf("seeded admin subscription missing: %v", err)
+	now := time.Now().UTC().Format(model.TimeLayout)
+	groupUUID := "88888888-7777-4666-8555-444444444444"
+	if err := testDB.Exec(
+		"INSERT INTO subscription_groups (name, token, xray_uuid, created_at, updated_at) VALUES ('全局', ?, ?, ?, ?)",
+		strings.Repeat("b", 64), groupUUID, now, now,
+	).Error; err != nil {
+		t.Fatal(err)
 	}
+	groupID := uint(scalar(t, "SELECT id FROM subscription_groups WHERE name = '全局'"))
+	mustExec(t, "INSERT INTO subscription_group_nodes (group_id, node_mac) VALUES (?, ?)", groupID, upstream)
 
-	resp := doJSON("GET", "/admin/admin-subscriptions", nil, adminCookie())
+	resp := doJSON("GET", "/admin/subscription-groups", nil, adminCookie())
 	assertStatus(t, resp, http.StatusOK)
-	var subs []AdminSubscription
-	decodeBody(t, resp, &subs)
-	if len(subs) != 1 || subs[0].ID != 1 || !subs[0].Enabled || subs[0].Name != "管理员订阅" {
-		t.Fatalf("admin subscriptions = %+v", subs)
+	var groups []model.SubscriptionGroup
+	decodeBody(t, resp, &groups)
+	if len(groups) != 1 || groups[0].Name != "全局" || groups[0].NodeCount != 1 {
+		t.Fatalf("admin subscription groups = %+v", groups)
 	}
 
-	// Unbound admin gateway is blocked; binding the admin subscription opens it.
+	// Unbound admin gateway is blocked; binding the admin subscription group opens it.
 	assertGatewayAccess(t, gw, deviceToken(t, gw), "blocked")
 	resp = doJSON("PUT", "/admin/my-devices/"+gw+"/admin-subscription",
-		map[string]uint{"admin_subscription_id": 1}, adminCookie())
+		map[string]uint{"group_id": groupID}, adminCookie())
 	assertStatus(t, resp, http.StatusOK)
 	resp.Body.Close()
-	if got := scalar(t, "SELECT COALESCE(bound_admin_subscription_id, 0) FROM nodes WHERE mac = ?", gw); got != 1 {
-		t.Fatalf("bound_admin_subscription_id = %d, want 1", got)
+	if got := scalar(t, "SELECT COALESCE(bound_admin_group_id, 0) FROM nodes WHERE mac = ?", gw); got != int64(groupID) {
+		t.Fatalf("bound_admin_group_id = %d, want %d", got, groupID)
 	}
 	if got := scalar(t, "SELECT COALESCE(bound_subscription_id, 0) FROM nodes WHERE mac = ?", gw); got != 0 {
 		t.Fatalf("bound_subscription_id = %d, want 0", got)
@@ -50,42 +59,42 @@ func TestAdminSubscriptionBindingAndGateway(t *testing.T) {
 		t.Fatalf("gateway access = %q, want active", got)
 	}
 	body := readBody(resp)
-	if !strings.Contains(body, adminUUID) || !strings.Contains(body, "MATCH,代理") {
-		t.Fatalf("admin-bound gateway config missing admin UUID or proxy route: %s", body)
+	if !strings.Contains(body, groupUUID) || !strings.Contains(body, "MATCH,代理") {
+		t.Fatalf("admin-group gateway config missing group UUID or proxy route: %s", body)
 	}
 
-	// Exit nodes authorize the admin identity and ignore it for traffic billing.
+	// Member exit nodes authorize the group identity (group-<id>).
 	report := emptyNodeReport()
 	resp = doBearer("POST", "/nodes/"+upstream+"/xray-users", report, deviceToken(t, upstream))
 	assertStatus(t, resp, http.StatusOK)
 	var grant NodeXrayUsersResponse
 	decodeBody(t, resp, &grant)
-	foundAdmin := false
+	foundGroup := false
 	for _, u := range grant.Users {
-		if u.Email == "admin-1" && u.UUID == adminUUID {
-			foundAdmin = true
+		if u.Email == "group-1" && u.UUID == groupUUID {
+			foundGroup = true
 		}
 	}
-	if !foundAdmin {
-		t.Fatalf("exit xray users missing admin-1: %+v", grant.Users)
+	if !foundGroup {
+		t.Fatalf("exit xray users missing group identity: %+v", grant.Users)
 	}
 
 	resp = doJSON("DELETE", "/admin/my-devices/"+gw+"/admin-subscription", nil, adminCookie())
 	assertStatus(t, resp, http.StatusOK)
 	resp.Body.Close()
-	if got := scalar(t, "SELECT COALESCE(bound_admin_subscription_id, 0) FROM nodes WHERE mac = ?", gw); got != 0 {
-		t.Fatalf("bound_admin_subscription_id = %d after unbind, want 0", got)
+	if got := scalar(t, "SELECT COALESCE(bound_admin_group_id, 0) FROM nodes WHERE mac = ?", gw); got != 0 {
+		t.Fatalf("bound_admin_group_id = %d after unbind, want 0", got)
 	}
 	assertGatewayAccess(t, gw, deviceToken(t, gw), "blocked")
 }
 
-func TestAdminSubscriptionRejectsUnlinkedAdminAndForeignDevice(t *testing.T) {
+func TestAdminSubscriptionGroupRejectsUnlinkedAdminAndForeignDevice(t *testing.T) {
 	resetDB(t)
 	mac := "112233445566"
 	insertSubTestNode(t, mac)
 
 	resp := doJSON("PUT", "/admin/my-devices/"+mac+"/admin-subscription",
-		map[string]uint{"admin_subscription_id": 1}, adminCookie())
+		map[string]uint{"group_id": 1}, adminCookie())
 	assertStatus(t, resp, http.StatusConflict)
 	resp.Body.Close()
 
@@ -95,7 +104,7 @@ func TestAdminSubscriptionRejectsUnlinkedAdminAndForeignDevice(t *testing.T) {
 	mustExec(t, "UPDATE nodes SET owner_customer_id = ?, gateway_enabled = 1 WHERE mac = ?", other, mac)
 
 	resp = doJSON("PUT", "/admin/my-devices/"+mac+"/admin-subscription",
-		map[string]uint{"admin_subscription_id": 1}, adminCookie())
+		map[string]uint{"group_id": 1}, adminCookie())
 	assertStatus(t, resp, http.StatusNotFound)
 	resp.Body.Close()
 }

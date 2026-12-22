@@ -4,10 +4,10 @@
 /* eslint-disable */
 export type model_Node = {
     /**
-     * BoundAdminSubscriptionID 非空时网关改用管理员订阅（不计费、不过期），
-     * 与 BoundSubscriptionID 互斥；上游池不再受客户套餐线路限制。
+     * BoundAdminGroupID 非空时网关绑定的是管理员订阅（subscription_groups.id），
+     * 不计费、不过期，与 BoundSubscriptionID 互斥；上游池限定为该分组节点。
      */
-    bound_admin_subscription_id?: number;
+    bound_admin_group_id?: number;
     /**
      * 网关设备计费绑定：非空时，本网关走上游 Hive 节点的流量按此客户订阅的
      * UUID 下发（email sub-<id>），由可信出口计入该订阅；未绑定或失效时拒绝转发。

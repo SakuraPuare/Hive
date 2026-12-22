@@ -60,8 +60,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	// 设备归属（管理员分配/解除）
 	mux.HandleFunc("POST /admin/nodes/{mac}/assign", perm("node:write")(h.HandleAdminAssignDevice))
 	mux.HandleFunc("POST /admin/nodes/{mac}/unassign", perm("node:write")(h.HandleAdminUnassignDevice))
-	// ── 管理员订阅与管理员设备绑定 ─────────────────────────────────────────
-	mux.HandleFunc("GET /admin/admin-subscriptions", perm("subscription:read")(h.HandleListAdminSubscriptions))
+	// ── 管理员订阅（分组）与管理员设备绑定 ─────────────────────────────────
 	mux.HandleFunc("PUT /admin/my-devices/{mac}/admin-subscription", perm("node:write")(h.HandleBindMyDeviceAdminSubscription))
 	mux.HandleFunc("DELETE /admin/my-devices/{mac}/admin-subscription", perm("node:write")(h.HandleUnbindMyDeviceAdminSubscription))
 	// 认领码明文只给有写权限的管理员（node:read 只读账号看不到）。

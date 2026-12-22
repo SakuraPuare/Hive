@@ -115,24 +115,40 @@ func (h *Handler) HandleNodeClashConfig(w http.ResponseWriter, r *http.Request) 
 	overrideUUID := ""
 	blocked := true
 	lease := subscriptionLeaseSeconds
-	if self.BoundAdminSubscriptionID != nil && *self.BoundAdminSubscriptionID != 0 {
-		// Standalone admin subscription: unmetered, no expiry/quota, and no
-		// customer plan_lines restriction — every eligible upstream node in the
-		// complementary direction is usable as long as the node accepts the
-		// admin identity (subscription_sync) or uses its own legacy UUID.
-		var adminSub struct {
+	if self.BoundAdminGroupID != nil && *self.BoundAdminGroupID != 0 {
+		// Admin subscriptions are subscription groups: unmetered, no expiry/quota,
+		// and the upstream pool is limited to the group's member nodes. Member
+		// exit nodes accept the group UUID (group-<id>) when synced; legacy nodes
+		// still use their own static UUID via LegacyUUIDs.
+		var group struct {
 			XrayUUID string
 		}
 		if err := h.DB.Raw(
-			"SELECT xray_uuid FROM admin_subscriptions WHERE id = ? AND enabled = 1",
-			*self.BoundAdminSubscriptionID,
-		).Scan(&adminSub).Error; err != nil {
-			log.Printf("gateway: query admin subscription %d for node %s: %v", *self.BoundAdminSubscriptionID, mac, err)
-		} else if adminSub.XrayUUID != "" && self.Enabled && self.Status == "active" {
-			overrideUUID = adminSub.XrayUUID
+			"SELECT xray_uuid FROM subscription_groups WHERE id = ?",
+			*self.BoundAdminGroupID,
+		).Scan(&group).Error; err != nil {
+			log.Printf("gateway: query admin group %d for node %s: %v", *self.BoundAdminGroupID, mac, err)
+		} else if group.XrayUUID != "" && self.Enabled && self.Status == "active" {
+			overrideUUID = group.XrayUUID
 			blocked = false
-			if len(all) == 0 {
+			var members []string
+			if err := h.DB.Raw("SELECT node_mac FROM subscription_group_nodes WHERE group_id = ?", *self.BoundAdminGroupID).Scan(&members).Error; err != nil {
 				blocked = true
+			} else {
+				permitted := make(map[string]bool, len(members))
+				for _, m := range members {
+					permitted[m] = true
+				}
+				filtered := make([]model.Node, 0, len(all))
+				for _, n := range all {
+					if permitted[n.MAC] {
+						filtered = append(filtered, n)
+					}
+				}
+				all = filtered
+				if len(all) == 0 {
+					blocked = true
+				}
 			}
 		}
 	} else if self.BoundSubscriptionID != nil && *self.BoundSubscriptionID != 0 {

@@ -3,7 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export type handler_PortalDevice = {
-    bound_admin_subscription_id?: number;
+    bound_admin_group_id?: number;
     bound_subscription_id?: number;
     claimed_at?: string;
     country?: string;

@@ -87,13 +87,18 @@ func (h *Handler) HandleCreateGroup(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusInternalServerError, "token: "+err.Error())
 		return
 	}
+	xrayUUID, err := generateUUID()
+	if err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "uuid: "+err.Error())
+		return
+	}
 
 	now := time.Now().UTC().Format(model.TimeLayout)
 	var id uint
 	if err := h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec(
-			"INSERT INTO subscription_groups (name, token, created_at, updated_at) VALUES (?, ?, ?, ?)",
-			req.Name, token, now, now,
+			"INSERT INTO subscription_groups (name, token, xray_uuid, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+			req.Name, token, xrayUUID, now, now,
 		).Error; err != nil {
 			return err
 		}

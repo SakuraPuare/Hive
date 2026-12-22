@@ -803,6 +803,25 @@ VALUES (1, '管理员订阅', SHA2(CONCAT(UUID(), UUID(), RAND()), 256), LOWER(C
 ALTER TABLE nodes ADD COLUMN bound_admin_subscription_id INT UNSIGNED NULL DEFAULT NULL COMMENT '绑定的管理员订阅 ID';
 `,
 	},
+	{
+		version: 44,
+		desc:    "subscription_groups: admin subscriptions are groups; add per-group xray_uuid and node binding",
+		up: `
+ALTER TABLE subscription_groups ADD COLUMN xray_uuid CHAR(36) NOT NULL DEFAULT '' COMMENT '分组订阅专属 Xray UUID（管理员订阅不计费身份）';
+UPDATE subscription_groups SET xray_uuid = LOWER(CONCAT(
+    LPAD(HEX(FLOOR(RAND()*4294967296)), 8, '0'), '-',
+    LPAD(HEX(FLOOR(RAND()*65536)), 4, '0'), '-4',
+    LPAD(HEX(FLOOR(RAND()*4096)), 3, '0'), '-',
+    HEX(FLOOR(RAND()*4)+8), LPAD(HEX(FLOOR(RAND()*4096)), 3, '0'), '-',
+    LPAD(HEX(FLOOR(RAND()*281474976710656)), 12, '0')
+)) WHERE xray_uuid = '';
+CREATE INDEX idx_group_xray_uuid ON subscription_groups (xray_uuid);
+ALTER TABLE nodes ADD COLUMN bound_admin_group_id INT UNSIGNED NULL DEFAULT NULL COMMENT '绑定的管理员订阅（subscription_groups.id）';
+UPDATE nodes n JOIN subscription_groups g ON g.id = n.bound_admin_subscription_id SET n.bound_admin_group_id = g.id WHERE n.bound_admin_subscription_id IS NOT NULL;
+ALTER TABLE nodes DROP COLUMN bound_admin_subscription_id;
+DROP TABLE IF EXISTS admin_subscriptions;
+`,
+	},
 }
 
 // RunMigrations runs all pending migrations in order.

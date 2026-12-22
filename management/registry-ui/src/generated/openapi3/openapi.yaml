@@ -19,30 +19,6 @@ paths:
       summary: 首页
       tags:
         - dashboard
-  /admin/admin-subscriptions:
-    get:
-      description: 返回可绑定到管理员设备的独立管理员订阅（不计费、不过期）。
-      operationId: ListAdminSubscriptions
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/handler.AdminSubscription"
-                type: array
-        "500":
-          description: Internal Server Error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/handler.ErrorResponse"
-      security:
-        - AdminSessionCookie: []
-      summary: 列出管理员订阅
-      tags:
-        - admin
   /admin/announcements:
     get:
       description: 分页获取所有公告，按置顶和创建时间排序
@@ -985,7 +961,7 @@ paths:
         - admin
   "/admin/my-devices/{mac}/admin-subscription":
     delete:
-      description: 解除网关设备的管理员订阅绑定；设备下次同步退化为直连兜底。
+      description: 解除网关设备的管理员订阅（分组）绑定；设备下次同步退化为直连兜底。
       operationId: UnbindMyDeviceAdminSubscription
       parameters:
         - description: 设备 MAC
@@ -1013,7 +989,7 @@ paths:
       tags:
         - admin
     put:
-      description: 管理员给自己名下网关设备绑定独立的「管理员订阅」；不计费、不过期、不受套餐线路限制。
+      description: 管理员给自己名下网关设备绑定一个管理员订阅（subscription_groups 分组）；不计费、不过期、只使用该分组内节点。
       operationId: BindMyDeviceAdminSubscription
       parameters:
         - description: 设备 MAC
@@ -1029,7 +1005,7 @@ paths:
               additionalProperties:
                 type: integer
               type: object
-        description: 管理员订阅 ID
+        description: 订阅分组 ID（group_id）
         required: true
       responses:
         "200":
@@ -5943,22 +5919,6 @@ components:
         frp_server_addr:
           type: string
       type: object
-    handler.AdminSubscription:
-      properties:
-        created_at:
-          type: string
-        enabled:
-          example: true
-          type: boolean
-        id:
-          example: 1
-          type: integer
-        name:
-          example: 管理员订阅
-          type: string
-        updated_at:
-          type: string
-      type: object
     handler.AnnouncementListResponse:
       properties:
         items:
@@ -6466,7 +6426,7 @@ components:
       type: object
     handler.PortalDevice:
       properties:
-        bound_admin_subscription_id:
+        bound_admin_group_id:
           type: integer
         bound_subscription_id:
           type: integer
@@ -7396,10 +7356,10 @@ components:
       type: object
     model.Node:
       properties:
-        bound_admin_subscription_id:
+        bound_admin_group_id:
           description: |-
-            BoundAdminSubscriptionID 非空时网关改用管理员订阅（不计费、不过期），
-            与 BoundSubscriptionID 互斥；上游池不再受客户套餐线路限制。
+            BoundAdminGroupID 非空时网关绑定的是管理员订阅（subscription_groups.id），
+            不计费、不过期，与 BoundSubscriptionID 互斥；上游池限定为该分组节点。
           type: integer
         bound_subscription_id:
           description: |-
