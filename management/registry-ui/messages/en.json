@@ -65,6 +65,7 @@
   "nav": {
     "dashboard": "Dashboard",
     "nodes": "Nodes",
+    "myDevices": "My devices",
     "subscriptions": "Subscriptions",
     "lines": "Lines",
     "plans": "Plans",
@@ -1609,5 +1610,16 @@
     "unbindConfirm": "Unbind",
     "unassignSuccess": "Device unbound",
     "unassignFailed": "Could not unbind device"
+  },
+  "myDevices": {
+    "linkTitle": "Link admin customer account",
+    "linkDescription": "The admin My devices page needs a linked customer account; device ownership and available subscriptions come from that account.",
+    "linkCustomerLabel": "Customer account",
+    "linkCustomerPlaceholder": "Select a customer account…",
+    "linkHint": "After linking, My devices lists that customer's devices and lets you push gateway configs using its active subscriptions.",
+    "linkSubmit": "Link account",
+    "linkSuccess": "Customer account linked",
+    "linkFailed": "Could not link customer account",
+    "linkLoadFailed": "Could not load customers"
   }
 }

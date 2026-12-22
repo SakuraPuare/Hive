@@ -33,7 +33,8 @@ vi.mock('@/src/generated/client', () => ({
 }));
 
 vi.mock('@/lib/openapi-session', () => ({
-  portalSessionApi: (p: any) => p,
+  portalSessionApi: (p: Promise<unknown>) => p,
+  sessionApi: (p: Promise<unknown>) => p,
   apiPath: (path: string) => `/api${path}`,
   apiUrl: (path: string) => `${window.location.origin}/api${path}`,
 }));

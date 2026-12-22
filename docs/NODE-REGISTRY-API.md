@@ -49,9 +49,9 @@
 | GET | /api/r/{token} | 路径中的中转订阅 token | 管理员专用中转订阅：只导出启用中的中转节点；`format` 与 UA 协商规则同 `/api/s/{token}`；不会进入客户、线路、分组或全量节点导出 |
 | GET | /api/prometheus-targets | 会话 `prometheus:read` 或 `ADMIN_API_SECRET` | Prometheus file_sd JSON |
 | GET | /api/labels | 会话 `label:read` 或 `ADMIN_API_SECRET` | 可打印标签 HTML |
-| GET | /api/portal/devices/{mac}/dashboard | 客户会话 | 网关节点 Mihomo 面板地址 + per-node secret |
-| GET | /api/portal/devices/{mac}/mihomo/{version\|connections} | 客户会话 | 只读代理节点 9090（门户内实时流量） |
-| GET | /api/portal/devices/{mac}/subscription-access | 客户会话 | 取得自有设备免费订阅 token（无套餐也可用，仅主人） |
+| GET | /api/portal/devices/{mac}/dashboard | 客户会话，或已关联客户账号的 `node:write` 管理员会话 | 网关节点 Mihomo 面板地址 + per-node secret |
+| GET | /api/portal/devices/{mac}/mihomo/{version\|connections} | 客户会话，或已关联客户账号的 `node:write` 管理员会话 | 只读代理节点 9090（门户内实时流量） |
+| GET | /api/portal/devices/{mac}/subscription-access | 客户会话，或已关联客户账号的 `node:write` 管理员会话 | 取得自有设备免费订阅 token（无套餐也可用，仅主人） |
 | GET | /api/d/{token} | 私有免费 token | 单台自有设备 Clash/Mihomo 配置，按出口方向分流，不扣套餐额度 |
 | GET | /api/d/{token}/vless | 私有免费 token | 单台自有设备 Base64 VLESS 订阅；解绑或转移后旧 token 失效 |
 | GET | /api/health | 无 | 健康检查（含数据库探活） |
@@ -127,6 +127,7 @@
 - 服务端只存现有 `device_credentials.token_hash`，不会存明文秘密。相同 token 重试返回 200，即使原响应已丢失或设备随后被认领，也不修改凭证、归属或节点配置。
 - 新认领码由域分隔的 MAC + token 哈希确定性生成，格式为 Crockford `XXXX-XXXX`。重试仅当推导码的哈希仍匹配原 `claim_code_hash` 才返回明文；已有历史认领码不覆盖、不恢复。
 - migration 40 起，认领码明文同时写入 `nodes.claim_code`，管理员可在节点详情的「设备认领码」卡片查看（`GET /admin/nodes/{mac}/claim-code`，需 `node:write`）。认领校验仍只使用 `claim_code_hash`；迁移前入网的历史设备没有明文，只能从设备上读取或由管理员直接分配。同一页面还有「设备归属」卡片：有 `node:write` 的管理员可直接按客户绑定或解除归属（`POST /admin/nodes/{mac}/assign|unassign`），不需要登录客户门户或输入认领码。
+- migration 42 为管理员账号增加 `users.customer_id`（并按用户名与客户邮箱本地部分自动匹配一次）。管理后台侧边栏「我的设备」（`/my-devices`，需要 `node:write`）复用客户门户的 `/portal/me` 与 `/portal/devices/*` 接口：管理员会话关联到客户后，这些接口按该客户执行，可查看设备、切换出口、下发订阅配置、免费订阅、命令、服务快照、地址与 Mihomo 面板；审计 actor 记为管理员用户名。未关联时 `GET /portal/devices` 返回 409，页面提供 `PUT /admin/me/customer` 重新关联客户账号。普通客户门户的订单、工单、资料接口仍只接受客户会话。
 - `provision-node.sh` 校验 HTTP 200 和回显 token 后，先原子持久化 `claim-code`，最后原子持久化 `device-token`（每步都是 sync 文件 → rename → sync 目录）。`enrollment-token` 单独保存，不能提前当作已完成登记的 `device-token`；恢复后清除 `provision-blocked`。
 - token 缺失或格式错误返回 400；已有凭证但 token 不同/已被管理员轮换，或旧节点没有凭证且已认领/带认领历史/是服务器，返回 409。合格的旧未认领、未发证节点可登记，但保留原认领码及注册元数据。
 - MAC 本身不能恢复秘密。原 token 丢失须通过管理员轮换 `POST /api/admin/nodes/{mac}/credential`，旧 token 随即不能再入网。

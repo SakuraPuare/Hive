@@ -65,6 +65,7 @@
   "nav": {
     "dashboard": "概览",
     "nodes": "节点",
+    "myDevices": "我的设备",
     "subscriptions": "订阅",
     "lines": "线路",
     "plans": "套餐管理",
@@ -1609,5 +1610,16 @@
     "unbindConfirm": "解除绑定",
     "unassignSuccess": "已解除设备归属",
     "unassignFailed": "解除设备归属失败"
+  },
+  "myDevices": {
+    "linkTitle": "关联管理员客户账号",
+    "linkDescription": "管理员「我的设备」页需要一个关联的客户账号，设备归属和可用订阅都来自这个账号。",
+    "linkCustomerLabel": "客户账号",
+    "linkCustomerPlaceholder": "选择客户账号…",
+    "linkHint": "关联后，「我的设备」会列出该客户名下的设备，并可使用其有效订阅下发网关配置。",
+    "linkSubmit": "关联账号",
+    "linkSuccess": "已关联客户账号",
+    "linkFailed": "关联客户账号失败",
+    "linkLoadFailed": "加载客户列表失败"
   }
 }

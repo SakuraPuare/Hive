@@ -44,10 +44,11 @@ function AddressRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function DeviceAddressesPage() {
+export function DeviceAddressesView({ adminMode = false }: { adminMode?: boolean }) {
   const t = useTranslations('deviceAddresses');
   const router = useRouter();
   const { customer, loading: authLoading } = useCustomer();
+  const loginPath = adminMode ? '/login' : '/portal/login';
   const fmt = useFormat();
   const mac = typeof router.query.mac === 'string' ? router.query.mac : '';
   const [refresh, setRefresh] = useState(0);
@@ -63,7 +64,7 @@ export default function DeviceAddressesPage() {
   useEffect(() => {
     if (!router.isReady || authLoading) return;
     if (!customer) {
-      router.replace('/portal/login');
+      router.replace(loginPath);
       return;
     }
     if (!mac) {
@@ -80,7 +81,7 @@ export default function DeviceAddressesPage() {
         });
         if (!active) return;
         if (response.status === 401 || response.status === 403) {
-          router.replace('/portal/login');
+          router.replace(loginPath);
           return;
         }
         if (response.status === 404) {
@@ -98,7 +99,7 @@ export default function DeviceAddressesPage() {
     };
     void load();
     return () => { active = false; controller.abort(); };
-  }, [router.isReady, router, authLoading, customer, mac, refresh]);
+  }, [router.isReady, router, loginPath, authLoading, customer, mac, refresh]);
 
   if (!router.isReady || authLoading || !customer) {
     return <div role="status" aria-busy="true" className="py-24 text-center">{t('loading')}</div>;
@@ -114,7 +115,7 @@ export default function DeviceAddressesPage() {
     <PageContainer>
       <PageHeader title={t('title')} description={t('description')} actions={
         <>
-          <Button variant="outline" asChild><Link href="/portal/devices"><ArrowLeft className="mr-2 size-4" aria-hidden="true" />{t('back')}</Link></Button>
+          <Button variant="outline" asChild><Link href={adminMode ? '/my-devices' : '/portal/devices'}><ArrowLeft className="mr-2 size-4" aria-hidden="true" />{t('back')}</Link></Button>
           <Button variant="outline" disabled={loading || !mac} onClick={() => setRefresh((value) => value + 1)}>
             <RefreshCw className={`mr-2 size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />{t('refresh')}
           </Button>
@@ -157,4 +158,8 @@ export default function DeviceAddressesPage() {
       </>}
     </PageContainer>
   );
+}
+
+export default function DeviceAddressesPage() {
+  return <DeviceAddressesView />;
 }

@@ -124,6 +124,33 @@ func customerID(r *http.Request) uint {
 	return id
 }
 
+// ctxKeyAuditActor carries an operator username when an admin uses the linked
+// customer device endpoints; audit rows attribute the action to the admin
+// instead of a synthetic customer actor.
+type ctxKeyAuditActor struct{}
+
+// auditActor returns the acting admin username when present, otherwise the
+// customer actor string used by the portal.
+func auditActor(r *http.Request, cid uint) string {
+	if actor, ok := r.Context().Value(ctxKeyAuditActor{}).(string); ok && actor != "" {
+		return actor
+	}
+	return customerActor(cid)
+}
+
+func (h *Handler) customerStatus(w http.ResponseWriter, cid uint) (string, bool) {
+	var status string
+	if err := h.DB.Raw("SELECT status FROM customers WHERE id = ?", cid).Scan(&status).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return "", false
+	}
+	if status != "active" && status != "suspended" {
+		h.jsonErr(w, http.StatusForbidden, "account disabled")
+		return "", false
+	}
+	return status, true
+}
+
 // requireCustomer 验证客户 session cookie，将 customerID 注入 context 供后续使用。
 func (h *Handler) requireCustomer(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -132,18 +159,93 @@ func (h *Handler) requireCustomer(next http.HandlerFunc) http.HandlerFunc {
 			h.jsonErr(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		// 检查客户状态
-		var status string
-		if err := h.DB.Raw("SELECT status FROM customers WHERE id = ?", cid).Scan(&status).Error; err != nil {
-			h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
-			return
-		}
-		if status != "active" && status != "suspended" {
-			h.jsonErr(w, http.StatusForbidden, "account disabled")
+		if _, ok := h.customerStatus(w, cid); !ok {
 			return
 		}
 		next(w, r.WithContext(withCustomerID(r.Context(), cid)))
 	}
+}
+
+// requireCustomerOrLinkedAdmin accepts a customer session, or an admin session
+// whose user row is linked to a customer via users.customer_id and who has
+// node:write. It lets the admin "我的设备" page reuse the portal device
+// handlers while keeping the normal portal routes customer-only.
+func (h *Handler) requireCustomerOrLinkedAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cid, ok := h.Auth.ParseCustomerSession(r)
+		adminActor := ""
+		if !ok {
+			username, _, sessionOK := h.Auth.ParseSession(r)
+			if !sessionOK || username == "" {
+				h.jsonErr(w, http.StatusUnauthorized, "unauthorized")
+				return
+			}
+			var row struct {
+				ID         uint
+				CustomerID *uint
+			}
+			if err := h.DB.Raw("SELECT id, customer_id FROM users WHERE username = ?", username).Scan(&row).Error; err != nil {
+				h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+				return
+			}
+			if row.ID == 0 || row.CustomerID == nil || *row.CustomerID == 0 {
+				h.jsonErr(w, http.StatusConflict, "当前管理员未关联客户账号")
+				return
+			}
+			if !h.hasPermission(row.ID, "node:write") {
+				h.jsonErr(w, http.StatusForbidden, "node:write required")
+				return
+			}
+			cid = *row.CustomerID
+			adminActor = username
+		}
+		if _, ok := h.customerStatus(w, cid); !ok {
+			return
+		}
+		ctx := withCustomerID(r.Context(), cid)
+		if adminActor != "" {
+			ctx = context.WithValue(ctx, ctxKeyAuditActor{}, adminActor)
+		}
+		next(w, r.WithContext(ctx))
+	}
+}
+
+// HandleAdminLinkMyCustomer handles PUT /admin/me/customer.
+// It links the current admin account to a customer account so the admin
+// "我的设备" page can use the customer device endpoints.
+func (h *Handler) HandleAdminLinkMyCustomer(w http.ResponseWriter, r *http.Request) {
+	username, _, ok := h.Auth.ParseSession(r)
+	if !ok || username == "" {
+		h.jsonErr(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	var body struct {
+		CustomerID *uint `json:"customer_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		h.jsonErr(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	if body.CustomerID == nil || *body.CustomerID == 0 {
+		h.jsonErr(w, http.StatusBadRequest, "customer_id required")
+		return
+	}
+	var exists int64
+	if err := h.DB.Raw("SELECT COUNT(*) FROM customers WHERE id = ?", *body.CustomerID).Scan(&exists).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	if exists == 0 {
+		h.jsonErr(w, http.StatusBadRequest, "customer not found")
+		return
+	}
+	if err := h.DB.Exec("UPDATE users SET customer_id = ? WHERE username = ?", *body.CustomerID, username).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	store.WriteAuditLog(h.DB, username, "admin_link_customer",
+		"customer_id="+strconv.FormatUint(uint64(*body.CustomerID), 10), getClientIP(r))
+	h.jsonOK(w, map[string]string{"status": "ok"})
 }
 
 // ── POST /portal/register — 客户自助注册 ────────────────────────────────────

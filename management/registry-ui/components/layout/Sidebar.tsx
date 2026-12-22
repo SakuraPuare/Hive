@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { LayoutDashboard, Server, Download, Route, Package, Users, ScrollText, ShieldCheck, Activity, UserCheck, ShoppingCart, Tag, MessageSquare, Megaphone, Globe, Waypoints, Upload } from 'lucide-react';
+import { LayoutDashboard, Server, Download, Route, Package, Users, ScrollText, ShieldCheck, Activity, UserCheck, ShoppingCart, Tag, MessageSquare, Megaphone, Globe, Waypoints, Upload, MonitorSmartphone } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
@@ -50,6 +50,7 @@ function SidebarContent({ onNavigate }: SidebarContentProps) {
   const baseNavItems = [
     { href: '/dashboard', label: tNav('dashboard'), icon: LayoutDashboard, perm: null },
     { href: '/nodes', label: tNav('nodes'), icon: Server, perm: null },
+    { href: '/my-devices', label: tNav('myDevices'), icon: MonitorSmartphone, perm: 'node:write' },
     { href: '/node-status', label: tNav('nodeStatus'), icon: Activity, perm: null },
     { href: '/gateway', label: tNav('gateway'), icon: Waypoints, perm: 'node:read' },
     { href: '/subscriptions', label: tNav('subscriptions'), icon: Download, perm: null },

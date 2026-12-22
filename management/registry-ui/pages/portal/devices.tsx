@@ -3,12 +3,12 @@ import { useRouter } from 'next/router';
 import { useLocale, useTranslations } from 'next-intl';
 import { countryDisplay } from '@/lib/locations';
 import { useCustomer } from '@/lib/portal-auth';
-import { apiPath, apiUrl, portalSessionApi } from '@/lib/openapi-session';
+import { apiPath, apiUrl, portalSessionApi as basePortalSessionApi, sessionApi } from '@/lib/openapi-session';
 import { useClipboard } from '@/lib/use-clipboard';
 import { getErrorMessage } from '@/lib/i18n';
 import { mihomoPanelUrl, type DashboardInfo } from '@/lib/mihomo-panel';
-import { PortalService } from '@/src/generated/client';
-import type { model_Node, model_DeviceCommand, handler_PortalDevice } from '@/src/generated/client';
+import { AdminService, PortalService } from '@/src/generated/client';
+import type { model_Customer, model_Node, model_DeviceCommand, handler_PortalDevice } from '@/src/generated/client';
 import { useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -91,12 +91,19 @@ function CommandStatusChip({ status }: { status?: string }) {
   );
 }
 
-export default function PortalDevicesPage() {
+export type DevicesPageProps = {
+  adminMode?: boolean;
+  adminUser?: { username?: string } | null;
+  adminLoading?: boolean;
+};
+
+export function DevicesPage({ adminMode = false, adminUser = null, adminLoading = false }: DevicesPageProps = {}) {
   const t = useTranslations('portal');
   const tCommon = useTranslations('common');
   const locale = useLocale();
   const router = useRouter();
-  const { customer, subscriptions, loading: authLoading } = useCustomer();
+  const { customer, subscriptions, loading: authLoading, refresh: refreshCustomer } = useCustomer();
+  const portalSessionApi = adminMode ? sessionApi : basePortalSessionApi;
   const fmt = useFormat();
   const toast = useToast();
 
@@ -160,9 +167,14 @@ export default function PortalDevicesPage() {
   }, [t]);
 
   useEffect(() => {
+    if (adminMode) {
+      if (!adminLoading && !adminUser) { router.replace('/login'); return; }
+      if (!adminLoading && adminUser && !authLoading && customer) loadDevices();
+      return;
+    }
     if (!authLoading && !customer) { router.replace('/portal/login'); return; }
     if (!authLoading && customer) loadDevices();
-  }, [authLoading, customer, router, loadDevices]);
+  }, [adminMode, adminLoading, adminUser, authLoading, customer, router, loadDevices]);
 
   const toggleExit = useCallback(async (device: model_Node, enabled: boolean) => {
     if (!device.mac) return;
@@ -489,7 +501,7 @@ export default function PortalDevicesPage() {
     if (!Number.isFinite(sampleTime)) return t('mihomoSampleUnknown');
     return `${t('mihomoSampledAt', { time: fmt.dateTime(sampledAt) })}${Date.now() - sampleTime > staleAfterMs ? ` · ${t('mihomoSampleStale')}` : ''}`;
   };
-  if (authLoading) return (
+  if (authLoading || (adminMode && (adminLoading || !adminUser))) return (
     <div className="flex items-center justify-center py-24" role="status" aria-live="polite" aria-busy="true">
       <div className="flex flex-col items-center gap-4">
         <div className="size-10 rounded-full border-4 border-md-primary-container border-t-md-primary animate-spin" aria-hidden="true" />
@@ -497,6 +509,9 @@ export default function PortalDevicesPage() {
       </div>
     </div>
   );
+  if (adminMode && !customer) {
+    return <AdminCustomerLink onLinked={() => refreshCustomer?.()} />;
+  }
 
   return (
     <PageContainer>
@@ -616,7 +631,7 @@ export default function PortalDevicesPage() {
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
                         <Button variant="ghost" size="sm" disabled={!d.mac}
-                          onClick={() => router.push('/portal/devices/addresses?mac=' + encodeURIComponent(d.mac!))}>{t('deviceAddresses')}</Button>
+                          onClick={() => router.push((adminMode ? '/my-devices/addresses' : '/portal/devices/addresses') + '?mac=' + encodeURIComponent(d.mac!))}>{t('deviceAddresses')}</Button>
                         <Button variant="ghost" size="sm" loading={freeSubBusy === d.mac} disabled={!!freeSubBusy}
                           onClick={() => openFreeSubscription(d)}>{t('freeSubscription')}</Button>
                         {d.gateway_enabled && (
@@ -1018,6 +1033,89 @@ export default function PortalDevicesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </PageContainer>
+  );
+}
+
+export default function PortalDevicesPage() {
+  return <DevicesPage />;
+}
+
+function AdminCustomerLink({ onLinked }: { onLinked: () => void | Promise<void> }) {
+  const t = useTranslations('myDevices');
+  const tCommon = useTranslations('common');
+  const toast = useToast();
+  const [customers, setCustomers] = useState<model_Customer[]>([]);
+  const [selected, setSelected] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    AdminService.adminListCustomers({ limit: 100 })
+      .then((res) => { if (active) setCustomers(res.items ?? []); })
+      .catch((e: unknown) => { if (active) setError(getErrorMessage(e, t('linkLoadFailed'))); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [t]);
+
+  async function link() {
+    if (!selected) return;
+    setSaving(true);
+    setError('');
+    try {
+      const res = await fetch(apiPath('/admin/me/customer'), {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customer_id: Number(selected) }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw { error: body?.error || t('linkFailed') };
+      }
+      toast.success(t('linkSuccess'));
+      await onLinked();
+    } catch (e) {
+      setError(getErrorMessage(e, t('linkFailed')));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader title={t('linkTitle')} description={t('linkDescription')} />
+      <div className="max-w-lg space-y-4 rounded-xl border bg-card p-5">
+        {loading ? (
+          <p className="text-sm text-muted-foreground">{tCommon('loading')}</p>
+        ) : (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-customer-link">{t('linkCustomerLabel')}</Label>
+              <select
+                id="admin-customer-link"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={selected}
+                onChange={(e) => setSelected(e.target.value)}
+              >
+                <option value="">{t('linkCustomerPlaceholder')}</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.email} · {(c.nickname || '').trim() || `#${c.id}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-xs text-muted-foreground">{t('linkHint')}</p>
+            <Button onClick={() => void link()} loading={saving} disabled={!selected}>
+              {t('linkSubmit')}
+            </Button>
+          </>
+        )}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </div>
     </PageContainer>
   );
 }

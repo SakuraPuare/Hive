@@ -200,7 +200,7 @@ func (h *Handler) HandlePortalClaimDevice(w http.ResponseWriter, r *http.Request
 	}
 
 	// 审计：记录认领动作（复用管理员审计表，actor 记为 customer:<id>）
-	store.WriteAuditLog(h.DB, customerActor(cid), "device_claim",
+	store.WriteAuditLog(h.DB, auditActor(r, cid), "device_claim",
 		"code_hash="+hashClaimCode(body.Code)[:12], getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok"})
 }
@@ -282,7 +282,7 @@ func (h *Handler) HandlePortalBindDeviceSubscription(w http.ResponseWriter, r *h
 		return
 	}
 
-	store.WriteAuditLog(h.DB, customerActor(cid), "device_bind_subscription",
+	store.WriteAuditLog(h.DB, auditActor(r, cid), "device_bind_subscription",
 		"mac="+mac+" subscription="+strconv.FormatUint(uint64(req.SubscriptionID), 10), getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok"})
 }
@@ -311,7 +311,7 @@ func (h *Handler) HandlePortalUnbindDeviceSubscription(w http.ResponseWriter, r 
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
-	store.WriteAuditLog(h.DB, customerActor(cid), "device_unbind_subscription", "mac="+mac, getClientIP(r))
+	store.WriteAuditLog(h.DB, auditActor(r, cid), "device_unbind_subscription", "mac="+mac, getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok"})
 }
 
@@ -369,7 +369,7 @@ func (h *Handler) HandlePortalSetDeviceGateway(w http.ResponseWriter, r *http.Re
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
-	store.WriteAuditLog(h.DB, customerActor(cid), "device_gateway_direction",
+	store.WriteAuditLog(h.DB, auditActor(r, cid), "device_gateway_direction",
 		"mac="+mac+" direction="+dir, getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok", "gateway_direction": dir})
 }
@@ -411,7 +411,7 @@ func (h *Handler) HandlePortalSetDeviceExit(w http.ResponseWriter, r *http.Reque
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
-	store.WriteAuditLog(h.DB, customerActor(cid), "device_exit_toggle",
+	store.WriteAuditLog(h.DB, auditActor(r, cid), "device_exit_toggle",
 		"mac="+mac+" enabled="+strconv.FormatBool(*req.Enabled), getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok"})
 }
@@ -439,7 +439,7 @@ func (h *Handler) HandlePortalUnbindDevice(w http.ResponseWriter, r *http.Reques
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
-	store.WriteAuditLog(h.DB, customerActor(cid), "device_unbind", "mac="+mac, getClientIP(r))
+	store.WriteAuditLog(h.DB, auditActor(r, cid), "device_unbind", "mac="+mac, getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok"})
 }
 

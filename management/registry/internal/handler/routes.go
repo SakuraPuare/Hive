@@ -87,6 +87,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 
 	// ── 当前用户信息（任意已登录用户）──────────────────────────────────────
 	mux.HandleFunc("GET /admin/me", h.HandleAdminMe)
+	mux.HandleFunc("PUT /admin/me/customer", perm("node:write")(h.HandleAdminLinkMyCustomer))
 
 	// ── 用户管理 ──────────────────────────────────────────────────────────
 	mux.HandleFunc("GET /admin/users", perm("user:read")(h.HandleListUsers))
@@ -226,7 +227,11 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 
 	// ── 客户门户（需登录）────────────────────────────────────────────────────
 	cust := h.requireCustomer
-	mux.HandleFunc("GET /portal/me", cust(h.HandlePortalMe))
+	// Portal device routes are also used by the admin "我的设备" page through a
+	// linked admin session (users.customer_id). Other portal routes stay
+	// customer-only.
+	linkedCust := h.requireCustomerOrLinkedAdmin
+	mux.HandleFunc("GET /portal/me", linkedCust(h.HandlePortalMe))
 	mux.HandleFunc("PATCH /portal/me", cust(h.HandlePortalUpdateMe))
 	mux.HandleFunc("GET /portal/subscriptions", cust(h.HandlePortalSubscriptions))
 	mux.HandleFunc("POST /portal/orders", cust(h.HandlePortalCreateOrder))
@@ -237,21 +242,21 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("POST /portal/tickets/{id}/reply", cust(h.HandlePortalReplyTicket))
 
 	// ── 客户门户 — 我的设备 ──────────────────────────────────────────────────
-	mux.HandleFunc("GET /portal/devices", cust(h.HandlePortalListDevices))
-	mux.HandleFunc("GET /portal/devices/{mac}", cust(h.HandlePortalGetDevice))
-	mux.HandleFunc("GET /portal/devices/{mac}/subscription-access", cust(h.HandlePortalDeviceSubscriptionAccess))
-	mux.HandleFunc("POST /portal/devices/claim", cust(h.HandlePortalClaimDevice))
-	mux.HandleFunc("POST /portal/devices/{mac}/unbind", cust(h.HandlePortalUnbindDevice))
-	mux.HandleFunc("PUT /portal/devices/{mac}/exit", cust(h.HandlePortalSetDeviceExit))
-	mux.HandleFunc("PUT /portal/devices/{mac}/gateway", cust(h.HandlePortalSetDeviceGateway))
-	mux.HandleFunc("PUT /portal/devices/{mac}/subscription", cust(h.HandlePortalBindDeviceSubscription))
-	mux.HandleFunc("DELETE /portal/devices/{mac}/subscription", cust(h.HandlePortalUnbindDeviceSubscription))
-	mux.HandleFunc("GET /portal/devices/{mac}/commands", cust(h.HandlePortalListCommands))
-	mux.HandleFunc("GET /portal/devices/{mac}/services", cust(h.HandlePortalDeviceServices))
-	mux.HandleFunc("GET /portal/devices/{mac}/addresses", cust(h.HandlePortalDeviceAddresses))
-	mux.HandleFunc("POST /portal/devices/{mac}/commands", cust(h.HandlePortalEnqueueCommand))
-	mux.HandleFunc("GET /portal/devices/{mac}/dashboard", cust(h.HandlePortalDeviceDashboard))
-	mux.HandleFunc("GET /portal/devices/{mac}/mihomo/{path}", cust(h.HandlePortalDeviceMihomo))
+	mux.HandleFunc("GET /portal/devices", linkedCust(h.HandlePortalListDevices))
+	mux.HandleFunc("GET /portal/devices/{mac}", linkedCust(h.HandlePortalGetDevice))
+	mux.HandleFunc("GET /portal/devices/{mac}/subscription-access", linkedCust(h.HandlePortalDeviceSubscriptionAccess))
+	mux.HandleFunc("POST /portal/devices/claim", linkedCust(h.HandlePortalClaimDevice))
+	mux.HandleFunc("POST /portal/devices/{mac}/unbind", linkedCust(h.HandlePortalUnbindDevice))
+	mux.HandleFunc("PUT /portal/devices/{mac}/exit", linkedCust(h.HandlePortalSetDeviceExit))
+	mux.HandleFunc("PUT /portal/devices/{mac}/gateway", linkedCust(h.HandlePortalSetDeviceGateway))
+	mux.HandleFunc("PUT /portal/devices/{mac}/subscription", linkedCust(h.HandlePortalBindDeviceSubscription))
+	mux.HandleFunc("DELETE /portal/devices/{mac}/subscription", linkedCust(h.HandlePortalUnbindDeviceSubscription))
+	mux.HandleFunc("GET /portal/devices/{mac}/commands", linkedCust(h.HandlePortalListCommands))
+	mux.HandleFunc("GET /portal/devices/{mac}/services", linkedCust(h.HandlePortalDeviceServices))
+	mux.HandleFunc("GET /portal/devices/{mac}/addresses", linkedCust(h.HandlePortalDeviceAddresses))
+	mux.HandleFunc("POST /portal/devices/{mac}/commands", linkedCust(h.HandlePortalEnqueueCommand))
+	mux.HandleFunc("GET /portal/devices/{mac}/dashboard", linkedCust(h.HandlePortalDeviceDashboard))
+	mux.HandleFunc("GET /portal/devices/{mac}/mihomo/{path}", linkedCust(h.HandlePortalDeviceMihomo))
 
 	// ── 客户门户 — 邀请返利 ──────────────────────────────────────────────────
 	mux.HandleFunc("GET /portal/referral", cust(h.HandlePortalReferral))

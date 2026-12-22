@@ -760,6 +760,25 @@ INSERT IGNORE INTO relay_subscription (id, token, updated_at)
 VALUES (1, SHA2(CONCAT(UUID(), UUID(), RAND()), 256), NOW());
 `,
 	},
+	{
+		version: 42,
+		desc:    "users: link an admin account to its own customer account for the admin devices page",
+		// 管理员“我的设备”复用客户门户的设备接口：管理员会话只有关联到
+		// customers.id 后才被接受。初始化时按管理员用户名和客户邮箱本地部分
+		// 相同自动建立匹配（例如 sakurapuare → sakurapuare@...），后续可在
+		// 「我的设备」页重新关联。
+		up: `
+ALTER TABLE users ADD COLUMN customer_id INT UNSIGNED NULL DEFAULT NULL COMMENT '管理员关联的客户账号（我的设备页）';
+UPDATE users u
+JOIN (
+    SELECT LOWER(SUBSTRING_INDEX(email, '@', 1)) AS local_part, MIN(id) AS customer_id
+    FROM customers
+    GROUP BY LOWER(SUBSTRING_INDEX(email, '@', 1))
+) c ON c.local_part = LOWER(u.username)
+SET u.customer_id = c.customer_id
+WHERE u.customer_id IS NULL;
+`,
+	},
 }
 
 // RunMigrations runs all pending migrations in order.

@@ -214,7 +214,7 @@ func (h *Handler) HandlePortalEnqueueCommand(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	}
-	id, ok := h.enqueueCommand(w, mac, customerActor(cid), body, getClientIP(r))
+	id, ok := h.enqueueCommand(w, mac, auditActor(r, cid), body, getClientIP(r))
 	if !ok {
 		return
 	}
