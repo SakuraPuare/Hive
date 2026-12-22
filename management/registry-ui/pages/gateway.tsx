@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AdminService } from '@/src/generated/client';
-import type { model_Node, handler_NodeUpdateRequest, handler_SubscriptionListItem } from '@/src/generated/client';
+import type { model_Node, model_SubscriptionGroup, handler_NodeUpdateRequest, handler_SubscriptionListItem } from '@/src/generated/client';
 import { sessionApi } from '@/lib/openapi-session';
 import { getErrorMessage } from '@/lib/i18n';
 import { useCurrentUser } from '@/lib/auth';
@@ -44,6 +44,7 @@ type GatewayField =
   | 'gateway_upstream_mode'
   | 'gateway_upstream_nodes'
   | 'bound_subscription_id'
+  | 'bound_admin_group_id'
   | 'country_override';
 
 type GatewayPatch = Partial<Pick<model_Node, GatewayField>>;
@@ -251,6 +252,7 @@ export default function GatewayPage() {
 
   const [nodes, setNodes] = useState<model_Node[]>([]);
   const [subs, setSubs] = useState<SubItem[]>([]);
+  const [groups, setGroups] = useState<model_SubscriptionGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   // P1 fix: Set instead of scalar so concurrent row saves are tracked independently.
@@ -286,6 +288,18 @@ export default function GatewayPage() {
         setSubs(list ?? []);
       } catch {
         setSubs([]);
+      }
+    })();
+  }, []);
+
+  // 管理员订阅 = 订阅分组列表。
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = await sessionApi(AdminService.adminListSubscriptionGroups());
+        setGroups(list ?? []);
+      } catch {
+        setGroups([]);
       }
     })();
   }, []);
@@ -339,6 +353,32 @@ export default function GatewayPage() {
     }
   }, [t, tCommon, toast]);
   useEffect(() => { patchFieldRef.current = patchField; }, [patchField]);
+
+  const changeAdminGroup = useCallback(async (mac: string, groupID: number | null) => {
+    const current = nodesRef.current.find((n) => n.mac === mac);
+    if (!current) return;
+    const pre = { ...current };
+    setNodes((prev) => prev.map((n) => (n.mac === mac
+      ? { ...n, bound_admin_group_id: groupID ?? undefined, bound_subscription_id: groupID != null ? undefined : n.bound_subscription_id }
+      : n)));
+    setSavingMacs((prev) => new Set([...prev, mac]));
+    try {
+      if (groupID != null) {
+        await sessionApi(AdminService.bindMyDeviceAdminSubscription({
+          mac,
+          requestBody: { group_id: groupID },
+        }));
+      } else {
+        await sessionApi(AdminService.unbindMyDeviceAdminSubscription({ mac }));
+      }
+      toast.success(t('saved'));
+    } catch (e: unknown) {
+      toast.error(getErrorMessage(e, t('saveFailed')));
+      setNodes((prev) => prev.map((n) => (n.mac === mac ? pre : n)));
+    } finally {
+      setSavingMacs((prev) => { const s = new Set(prev); s.delete(mac); return s; });
+    }
+  }, [t, toast]);
 
   return (
     <PageContainer>
@@ -395,12 +435,14 @@ export default function GatewayPage() {
         <GatewayTable
           nodes={nodes}
           subs={subs}
+          groups={groups}
           loading={loading}
           canWrite={canWrite}
           savingMacs={savingMacs}
           directionLabel={directionLabel}
           modeLabel={modeLabel}
           onPatch={patchField}
+          onChangeAdminGroup={changeAdminGroup}
           t={t}
           tCommon={tCommon}
         />
@@ -412,16 +454,18 @@ export default function GatewayPage() {
 // ── Table ────────────────────────────────────────────────────────────────────
 
 function GatewayTable({
-  nodes, subs, loading, canWrite, savingMacs, directionLabel, modeLabel, onPatch, t, tCommon,
+  nodes, subs, groups, loading, canWrite, savingMacs, directionLabel, modeLabel, onPatch, onChangeAdminGroup, t, tCommon,
 }: {
   nodes: model_Node[];
   subs: SubItem[];
+  groups: model_SubscriptionGroup[];
   loading: boolean;
   canWrite: boolean;
   savingMacs: Set<string>;
   directionLabel: Record<string, string>;
   modeLabel: Record<string, string>;
   onPatch: (mac: string, patch: GatewayPatch) => void;
+  onChangeAdminGroup: (mac: string, groupID: number | null) => void;
   t: ReturnType<typeof useTranslations>;
   tCommon: ReturnType<typeof useTranslations>;
 }) {
@@ -483,6 +527,9 @@ function GatewayTable({
             </TableHead>
             <TableHead scope="col" className="text-xs font-500 uppercase tracking-wide text-muted-foreground py-3">
               {t('colBoundSub')}
+            </TableHead>
+            <TableHead scope="col" className="text-xs font-500 uppercase tracking-wide text-muted-foreground py-3">
+              {t('colAdminSub')}
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -677,8 +724,24 @@ function GatewayTable({
                     emptyLabel={t('subNone')}
                     unbindLabel={t('subUnbind')}
                     onChange={(id) =>
-                      onPatch(mac, { bound_subscription_id: id } as GatewayPatch)
+                      onPatch(mac, { bound_subscription_id: id, bound_admin_group_id: undefined } as GatewayPatch)
                     }
+                  />
+                </TableCell>
+
+                {/* Admin subscription (subscription group, unmetered) */}
+                <TableCell className="py-3">
+                  <AdminGroupSelect
+                    groups={groups}
+                    value={n.bound_admin_group_id ?? null}
+                    disabled={rowDisabled}
+                    ariaLabel={t('colAdminSub')}
+                    unboundLabel={t('adminGroupUnbound')}
+                    searchPlaceholder={t('adminGroupSearch')}
+                    emptyLabel={t('adminGroupEmpty')}
+                    unbindLabel={t('adminGroupUnbind')}
+                    formatLabel={(g) => t('adminGroupOption', { name: g.name || `#${g.id ?? 0}`, count: g.node_count ?? 0 })}
+                    onChange={(id) => onChangeAdminGroup(mac, id)}
                   />
                 </TableCell>
               </TableRow>
@@ -711,6 +774,85 @@ function DisabledHint({
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>
     </Tooltip>
+  );
+}
+
+// ── Admin subscription (group) single-select ─────────────────────────────────
+// Binds a gateway device to one subscription group (管理员订阅). Unlike the
+// customer billing binding this is unmetered and works on any gateway node.
+
+function AdminGroupSelect({
+  groups, value, disabled, unboundLabel, searchPlaceholder, emptyLabel, unbindLabel, formatLabel, onChange, ariaLabel,
+}: {
+  groups: model_SubscriptionGroup[];
+  value: number | null;
+  disabled?: boolean;
+  unboundLabel: string;
+  ariaLabel: string;
+  searchPlaceholder: string;
+  emptyLabel: string;
+  unbindLabel: string;
+  formatLabel: (g: model_SubscriptionGroup) => string;
+  onChange: (id: number | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const listboxId = useId();
+  const selected = value != null ? groups.find((g) => g.id === value) : undefined;
+  const label = value == null ? unboundLabel : (selected ? formatLabel(selected) : `#${value}`);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          role="combobox"
+          aria-label={ariaLabel}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-controls={open ? listboxId : undefined}
+          disabled={disabled}
+          className="w-full max-w-[220px] justify-between rounded-lg border-border bg-card font-normal
+            text-sm text-foreground hover:bg-md-surface-container-high
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2
+            disabled:pointer-events-none disabled:opacity-40"
+        >
+          <span className="truncate">{label}</span>
+          <ChevronDown aria-hidden="true" className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        id={listboxId}
+        aria-label={ariaLabel}
+        className="w-[280px] rounded-xl border border-border bg-popover p-0 elevation-2 animate-scale-in"
+        align="start"
+      >
+        <Command>
+          <CommandInput placeholder={searchPlaceholder} clearable clearLabel={emptyLabel} />
+          <CommandList className="max-h-64">
+            <CommandEmpty>{emptyLabel}</CommandEmpty>
+            <CommandGroup>
+              <CommandItem
+                value="__unbind_admin_group__"
+                onSelect={() => { onChange(null); setOpen(false); }}
+              >
+                <span className="text-muted-foreground">{unbindLabel}</span>
+              </CommandItem>
+              {groups.map((g) => (
+                <CommandItem
+                  key={g.id}
+                  value={formatLabel(g)}
+                  onSelect={() => { onChange(g.id ?? null); setOpen(false); }}
+                >
+                  <span className="truncate">{formatLabel(g)}</span>
+                  {g.id === value && <span className="sr-only">✓</span>}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }
 

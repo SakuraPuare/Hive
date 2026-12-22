@@ -8,7 +8,7 @@
 //   Circular references: 0
 //   Discriminated unions: 0
 //   With constraints: 1
-//   Generated at: 2026-12-22T08:58:32.777Z
+//   Generated at: 2026-12-22T09:31:20.512Z
 
 import { z } from "zod";
 

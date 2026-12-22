@@ -5,12 +5,18 @@ import type { model_Node } from '@/src/generated/client';
 
 const mockNodesList = vi.fn();
 const mockNodeUpdate = vi.fn();
+const mockListGroups = vi.fn();
+const mockBindAdminGroup = vi.fn();
+const mockUnbindAdminGroup = vi.fn();
 
 vi.mock('@/src/generated/client', () => ({
   AdminService: {
     nodesList: () => mockNodesList(),
     nodeUpdate: (args: unknown) => mockNodeUpdate(args),
     adminListAllSubscriptions: () => Promise.resolve([]),
+    adminListSubscriptionGroups: () => mockListGroups(),
+    bindMyDeviceAdminSubscription: (args: unknown) => mockBindAdminGroup(args),
+    unbindMyDeviceAdminSubscription: (args: unknown) => mockUnbindAdminGroup(args),
   },
 }));
 
@@ -67,6 +73,9 @@ describe('Gateway upstream candidates', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockNodeUpdate.mockResolvedValue({});
+    mockListGroups.mockResolvedValue([{ id: 1, name: '全局', node_count: 11 }]);
+    mockBindAdminGroup.mockResolvedValue({ status: 'ok' });
+    mockUnbindAdminGroup.mockResolvedValue({ status: 'ok' });
   });
 
   it.each([
@@ -96,6 +105,24 @@ describe('Gateway upstream candidates', () => {
   ] as const)('$gateway_direction uses the complementary direction ($exit_direction)', async ({ required, ...fields }) => {
     const { list } = await openCandidates({ ...gateway, ...fields });
     expectCandidates(list, required);
+  });
+
+  it('binds an admin subscription group to any gateway device', async () => {
+    mockNodesList.mockResolvedValue([{ ...gateway, owner_customer_id: 2 }]);
+    const user = userEvent.setup();
+    render(<TooltipProvider><Gateway /></TooltipProvider>);
+    const row = (await screen.findByText('test-gateway')).closest('tr')!;
+    const adminCell = within(row).getAllByRole('cell')[7];
+    await user.click(within(adminCell).getByRole('combobox'));
+    const list = await screen.findByRole('listbox');
+    const options = within(list).getAllByRole('option');
+    await user.click(options[options.length - 1]);
+    await waitFor(() => {
+      expect(mockBindAdminGroup).toHaveBeenCalledWith({
+        mac: gateway.mac,
+        requestBody: { group_id: 1 },
+      });
+    });
   });
 
   it('selects the displayed domestic upstream for an auto gateway abroad', async () => {

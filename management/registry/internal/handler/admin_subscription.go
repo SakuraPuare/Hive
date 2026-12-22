@@ -8,32 +8,10 @@ import (
 	"hive/registry/internal/store"
 )
 
-// linkedAdminCustomer resolves the current admin session to its linked
-// customer account (users.customer_id).
-func (h *Handler) linkedAdminCustomer(w http.ResponseWriter, r *http.Request) (uint, string, bool) {
-	username, _, ok := h.Auth.ParseSession(r)
-	if !ok || username == "" {
-		h.jsonErr(w, http.StatusUnauthorized, "unauthorized")
-		return 0, "", false
-	}
-	var row struct {
-		CustomerID *uint
-	}
-	if err := h.DB.Raw("SELECT customer_id FROM users WHERE username = ?", username).Scan(&row).Error; err != nil {
-		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
-		return 0, "", false
-	}
-	if row.CustomerID == nil || *row.CustomerID == 0 {
-		h.jsonErr(w, http.StatusConflict, "当前管理员未关联客户账号")
-		return 0, "", false
-	}
-	return *row.CustomerID, username, true
-}
-
 // HandleBindMyDeviceAdminSubscription godoc
-// @Summary      给管理员设备下发管理员订阅
+// @Summary      给网关设备下发管理员订阅
 // @ID           BindMyDeviceAdminSubscription
-// @Description  管理员给自己名下网关设备绑定一个管理员订阅（subscription_groups 分组）；不计费、不过期、只使用该分组内节点。
+// @Description  管理员给任意网关设备绑定一个管理员订阅（subscription_groups 分组）；不计费、不过期、只使用该分组内节点。不要求设备归属管理员客户账号。
 // @Tags         admin
 // @Security     AdminSessionCookie
 // @Accept       json
@@ -46,13 +24,27 @@ func (h *Handler) linkedAdminCustomer(w http.ResponseWriter, r *http.Request) (u
 // @Failure      409 {object} ErrorResponse
 // @Router       /admin/my-devices/{mac}/admin-subscription [put]
 func (h *Handler) HandleBindMyDeviceAdminSubscription(w http.ResponseWriter, r *http.Request) {
-	cid, actor, ok := h.linkedAdminCustomer(w, r)
-	if !ok {
+	actor, _, ok := h.Auth.ParseSession(r)
+	if !ok || actor == "" {
+		h.jsonErr(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	mac := r.PathValue("mac")
-	node, ok := h.ownedNode(w, mac, cid)
-	if !ok {
+	var node struct {
+		MAC            string
+		GatewayEnabled bool
+		ServerEnabled  bool
+	}
+	if err := h.DB.Raw("SELECT mac, gateway_enabled, server_enabled FROM nodes WHERE mac = ?", mac).Scan(&node).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	if node.MAC == "" {
+		h.jsonErr(w, http.StatusNotFound, "node not found")
+		return
+	}
+	if node.ServerEnabled {
+		h.jsonErr(w, http.StatusConflict, "revoke the exit server credential before binding a gateway subscription")
 		return
 	}
 	if !node.GatewayEnabled {
@@ -81,8 +73,8 @@ func (h *Handler) HandleBindMyDeviceAdminSubscription(w http.ResponseWriter, r *
 	}
 	if err := h.DB.Exec(
 		"UPDATE nodes SET bound_admin_group_id = ?, bound_subscription_id = NULL "+
-			"WHERE mac = ? AND owner_customer_id = ? AND server_enabled = 0",
-		body.GroupID, mac, cid,
+			"WHERE mac = ? AND server_enabled = 0",
+		body.GroupID, mac,
 	).Error; err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
@@ -93,9 +85,9 @@ func (h *Handler) HandleBindMyDeviceAdminSubscription(w http.ResponseWriter, r *
 }
 
 // HandleUnbindMyDeviceAdminSubscription godoc
-// @Summary      解除管理员设备的管理员订阅
+// @Summary      解除网关设备的管理员订阅
 // @ID           UnbindMyDeviceAdminSubscription
-// @Description  解除网关设备的管理员订阅（分组）绑定；设备下次同步退化为直连兜底。
+// @Description  解除任意网关设备的管理员订阅（分组）绑定；设备下次同步退化为直连兜底。
 // @Tags         admin
 // @Security     AdminSessionCookie
 // @Produce      json
@@ -104,17 +96,24 @@ func (h *Handler) HandleBindMyDeviceAdminSubscription(w http.ResponseWriter, r *
 // @Failure      404 {object} ErrorResponse
 // @Router       /admin/my-devices/{mac}/admin-subscription [delete]
 func (h *Handler) HandleUnbindMyDeviceAdminSubscription(w http.ResponseWriter, r *http.Request) {
-	cid, actor, ok := h.linkedAdminCustomer(w, r)
-	if !ok {
+	actor, _, ok := h.Auth.ParseSession(r)
+	if !ok || actor == "" {
+		h.jsonErr(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 	mac := r.PathValue("mac")
-	if _, ok := h.ownedNode(w, mac, cid); !ok {
+	var exists int64
+	if err := h.DB.Raw("SELECT COUNT(*) FROM nodes WHERE mac = ?", mac).Scan(&exists).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	if exists == 0 {
+		h.jsonErr(w, http.StatusNotFound, "node not found")
 		return
 	}
 	if err := h.DB.Exec(
-		"UPDATE nodes SET bound_admin_group_id = NULL WHERE mac = ? AND owner_customer_id = ? AND server_enabled = 0",
-		mac, cid,
+		"UPDATE nodes SET bound_admin_group_id = NULL WHERE mac = ? AND server_enabled = 0",
+		mac,
 	).Error; err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return

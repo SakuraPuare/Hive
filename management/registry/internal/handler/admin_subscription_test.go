@@ -88,23 +88,34 @@ func TestAdminSubscriptionGroupBindingAndGateway(t *testing.T) {
 	assertGatewayAccess(t, gw, deviceToken(t, gw), "blocked")
 }
 
-func TestAdminSubscriptionGroupRejectsUnlinkedAdminAndForeignDevice(t *testing.T) {
+func TestAdminSubscriptionGroupAllowsAnyGatewayDevice(t *testing.T) {
 	resetDB(t)
+	// Admin account is not linked to any customer; the device is owned by a
+	// different customer (e.g. hive-8928d8 under wuki). Admin group binding must
+	// still work from the admin backend.
+	owner := insertTestCustomer(t, "admin-sub-other@example.com")
 	mac := "112233445566"
 	insertSubTestNode(t, mac)
+	mustExec(t, "UPDATE nodes SET owner_customer_id = ?, gateway_enabled = 1 WHERE mac = ?", owner, mac)
+	now := time.Now().UTC().Format(model.TimeLayout)
+	if err := testDB.Exec(
+		"INSERT INTO subscription_groups (name, token, xray_uuid, created_at, updated_at) VALUES ('全局', ?, ?, ?, ?)",
+		strings.Repeat("c", 64), "77777777-6666-4555-8444-333333333333", now, now,
+	).Error; err != nil {
+		t.Fatal(err)
+	}
+	groupID := uint(scalar(t, "SELECT id FROM subscription_groups WHERE name = '全局'"))
 
 	resp := doJSON("PUT", "/admin/my-devices/"+mac+"/admin-subscription",
-		map[string]uint{"group_id": 1}, adminCookie())
-	assertStatus(t, resp, http.StatusConflict)
+		map[string]uint{"group_id": groupID}, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
 	resp.Body.Close()
+	if got := scalar(t, "SELECT COALESCE(bound_admin_group_id, 0) FROM nodes WHERE mac = ?", mac); got != int64(groupID) {
+		t.Fatalf("bound_admin_group_id = %d, want %d", got, groupID)
+	}
 
-	cid := insertTestCustomer(t, "admin-sub-self@example.com")
-	other := insertTestCustomer(t, "admin-sub-other@example.com")
-	mustExec(t, "UPDATE users SET customer_id = ? WHERE username = 'admin'", cid)
-	mustExec(t, "UPDATE nodes SET owner_customer_id = ?, gateway_enabled = 1 WHERE mac = ?", other, mac)
-
-	resp = doJSON("PUT", "/admin/my-devices/"+mac+"/admin-subscription",
-		map[string]uint{"group_id": 1}, adminCookie())
+	resp = doJSON("PUT", "/admin/my-devices/112233445500/admin-subscription",
+		map[string]uint{"group_id": groupID}, adminCookie())
 	assertStatus(t, resp, http.StatusNotFound)
 	resp.Body.Close()
 }

@@ -818,8 +818,8 @@ export class AdminService {
         });
     }
     /**
-     * 解除管理员设备的管理员订阅
-     * 解除网关设备的管理员订阅（分组）绑定；设备下次同步退化为直连兜底。
+     * 解除网关设备的管理员订阅
+     * 解除任意网关设备的管理员订阅（分组）绑定；设备下次同步退化为直连兜底。
      * @returns handler_StatusResponse OK
      * @throws ApiError
      */
@@ -843,8 +843,8 @@ export class AdminService {
         });
     }
     /**
-     * 给管理员设备下发管理员订阅
-     * 管理员给自己名下网关设备绑定一个管理员订阅（subscription_groups 分组）；不计费、不过期、只使用该分组内节点。
+     * 给网关设备下发管理员订阅
+     * 管理员给任意网关设备绑定一个管理员订阅（subscription_groups 分组）；不计费、不过期、只使用该分组内节点。不要求设备归属管理员客户账号。
      * @returns handler_StatusResponse OK
      * @throws ApiError
      */
