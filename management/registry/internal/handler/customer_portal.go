@@ -172,9 +172,18 @@ func (h *Handler) requireCustomer(next http.HandlerFunc) http.HandlerFunc {
 // handlers while keeping the normal portal routes customer-only.
 func (h *Handler) requireCustomerOrLinkedAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		cid, ok := h.Auth.ParseCustomerSession(r)
+		// The admin "我的设备" page sends this marker so it always resolves the
+		// admin's linked customer account, even if the same browser still holds
+		// a stale customer-portal session cookie (e.g. a wuki test login).
+		adminContext := r.Header.Get("X-Hive-Admin-My-Devices") == "1"
+		cid := uint(0)
+		if !adminContext {
+			if customerID, ok := h.Auth.ParseCustomerSession(r); ok {
+				cid = customerID
+			}
+		}
 		adminActor := ""
-		if !ok {
+		if cid == 0 {
 			username, _, sessionOK := h.Auth.ParseSession(r)
 			if !sessionOK || username == "" {
 				h.jsonErr(w, http.StatusUnauthorized, "unauthorized")

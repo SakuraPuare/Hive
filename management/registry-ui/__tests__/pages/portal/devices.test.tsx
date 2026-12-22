@@ -37,6 +37,7 @@ vi.mock('@/lib/openapi-session', () => ({
   sessionApi: (p: Promise<unknown>) => p,
   apiPath: (path: string) => `/api${path}`,
   apiUrl: (path: string) => `${window.location.origin}/api${path}`,
+  portalContextHeaders: () => ({}),
 }));
 
 const gatewayNode = {
@@ -146,10 +147,12 @@ describe('PortalDevicesPage', () => {
     expect(link).not.toHaveTextContent('deadbeefsecret');
     expect(screen.getByText('portal.mihomoSecretWarning')).toBeInTheDocument();
     expect(mockFetch).toHaveBeenCalledWith('/api/portal/devices/aabbccddeeff/dashboard', {
-      credentials: 'include', signal: expect.any(AbortSignal),
+      credentials: 'include', signal: expect.any(AbortSignal), headers: {},
     });
     await waitFor(() => {
-      expect(mockFetch).toHaveBeenCalledWith('/api/portal/devices/aabbccddeeff/mihomo/connections', { credentials: 'include' });
+      expect(mockFetch).toHaveBeenCalledWith('/api/portal/devices/aabbccddeeff/mihomo/connections', {
+        credentials: 'include', headers: {},
+      });
     });
   });
 
@@ -334,7 +337,9 @@ describe('PortalDevicesPage', () => {
     expect(screen.getByLabelText('portal.freeSubscriptionVless')).toHaveValue(`${clashUrl}/vless`);
     expect(screen.getByText('portal.freeSubscriptionHint')).toBeInTheDocument();
     expect(screen.getByText('portal.freeSubscriptionImportHint')).toBeInTheDocument();
-    expect(mockFetch).toHaveBeenCalledWith('/api/portal/devices/112233445566/subscription-access', { credentials: 'include' });
+    expect(mockFetch).toHaveBeenCalledWith('/api/portal/devices/112233445566/subscription-access', {
+      credentials: 'include', headers: {},
+    });
   });
 
   it('copies both absolute free subscription URLs for import into a proxy client', async () => {

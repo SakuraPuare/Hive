@@ -36,6 +36,7 @@ vi.mock('@/lib/openapi-session', () => ({
   },
   apiPath: (path: string) => `/api${path}`,
   apiUrl: (path: string) => `${window.location.origin}/api${path}`,
+  portalContextHeaders: () => ({}),
 }));
 
 import MyDevicesPage from '@/pages/my-devices';

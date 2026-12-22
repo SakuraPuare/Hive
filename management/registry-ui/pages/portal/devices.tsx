@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import { useLocale, useTranslations } from 'next-intl';
 import { countryDisplay } from '@/lib/locations';
 import { useCustomer } from '@/lib/portal-auth';
-import { apiPath, apiUrl, portalSessionApi as basePortalSessionApi, sessionApi } from '@/lib/openapi-session';
+import { apiPath, apiUrl, portalContextHeaders, portalSessionApi as basePortalSessionApi, sessionApi } from '@/lib/openapi-session';
 import { useClipboard } from '@/lib/use-clipboard';
 import { getErrorMessage } from '@/lib/i18n';
 import { mihomoPanelUrl, type DashboardInfo } from '@/lib/mihomo-panel';
@@ -282,7 +282,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
       servicesBusy = true;
       try {
         const res = await fetch(apiPath(`/portal/devices/${mac}/services`), {
-          credentials: 'include', signal: controller.signal,
+          credentials: 'include', signal: controller.signal, headers: portalContextHeaders(),
         });
         if (!res.ok) throw new Error('service status unavailable');
         const snapshot: ServiceSnapshot = await res.json();
@@ -431,7 +431,9 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     if (!device.mac) return;
     setFreeSubBusy(device.mac);
     try {
-      const res = await fetch(apiPath(`/portal/devices/${device.mac}/subscription-access`), { credentials: 'include' });
+      const res = await fetch(apiPath(`/portal/devices/${device.mac}/subscription-access`), {
+        credentials: 'include', headers: portalContextHeaders(),
+      });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw { error: body?.error || t('freeSubscriptionFailed') };
       if (typeof body?.token !== 'string' || !body.token) throw { error: t('freeSubscriptionFailed') };
@@ -459,7 +461,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     const loadDashboard = async () => {
       try {
         const res = await fetch(apiPath(`/portal/devices/${mac}/dashboard`), {
-          credentials: 'include', signal: controller.signal,
+          credentials: 'include', signal: controller.signal, headers: portalContextHeaders(),
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw { error: body?.error || t('mihomoUnavailable') };
@@ -480,7 +482,9 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     let stopped = false;
     const tick = async () => {
       try {
-        const res = await fetch(apiPath(`/portal/devices/${mac}/mihomo/connections`), { credentials: 'include' });
+        const res = await fetch(apiPath(`/portal/devices/${mac}/mihomo/connections`), {
+          credentials: 'include', headers: portalContextHeaders(),
+        });
         if (!res.ok) throw new Error('unreachable');
         const data = await res.json();
         const up = Number(data?.uploadTotal ?? 0);

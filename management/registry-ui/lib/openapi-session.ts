@@ -10,6 +10,20 @@ OpenAPI.BASE = API_PREFIX;
 OpenAPI.WITH_CREDENTIALS = true;
 OpenAPI.CREDENTIALS = 'include';
 
+/**
+ * Admin "My devices" reuses portal device endpoints. Mark requests made from
+ * that page so the backend ignores a stale customer-portal session cookie in
+ * the same browser and resolves the admin's linked customer account instead.
+ */
+export function portalContextHeaders(): Record<string, string> {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/my-devices')) {
+    return { 'X-Hive-Admin-My-Devices': '1' };
+  }
+  return {};
+}
+
+OpenAPI.HEADERS = async () => portalContextHeaders();
+
 export function apiPath(path: string) {
   const normalized = path.startsWith('/') ? path : `/${path}`;
   return `${API_PREFIX}${normalized}`;

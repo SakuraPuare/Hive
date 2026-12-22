@@ -7,7 +7,10 @@ import zh from '@/messages/zh.json';
 
 const mockUseCustomer = vi.fn();
 vi.mock('@/lib/portal-auth', () => ({ useCustomer: () => mockUseCustomer() }));
-vi.mock('@/lib/openapi-session', () => ({ apiPath: (path: string) => `/api${path}` }));
+vi.mock('@/lib/openapi-session', () => ({
+  apiPath: (path: string) => `/api${path}`,
+  portalContextHeaders: () => ({}),
+}));
 
 const customer = { id: 1, email: 'owner@example.com' };
 const mockFetch = vi.fn();
@@ -57,7 +60,7 @@ describe('DeviceAddressesPage', () => {
     render(<DeviceAddressesPage />);
     await screen.findByText(fullAddresses.hostname);
     expect(mockFetch).toHaveBeenCalledWith('/api/portal/devices/aabbccddeeff/addresses', {
-      credentials: 'include', signal: expect.any(AbortSignal),
+      credentials: 'include', signal: expect.any(AbortSignal), headers: {},
     });
     const values = [
       fullAddresses.mac, '192.168.5.228/24', '2001:db8:1::228/64', '10.42.0.1/24',

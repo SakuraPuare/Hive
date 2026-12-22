@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import { useTranslations } from 'next-intl';
 import { ArrowLeft, Copy, Check, RefreshCw } from 'lucide-react';
 import { useCustomer } from '@/lib/portal-auth';
-import { apiPath } from '@/lib/openapi-session';
+import { apiPath, portalContextHeaders } from '@/lib/openapi-session';
 import { useClipboard } from '@/lib/use-clipboard';
 import { useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -77,7 +77,7 @@ export function DeviceAddressesView({ adminMode = false }: { adminMode?: boolean
     const load = async () => {
       try {
         const response = await fetch(apiPath(`/portal/devices/${encodeURIComponent(mac)}/addresses`), {
-          credentials: 'include', signal: controller.signal,
+          credentials: 'include', signal: controller.signal, headers: portalContextHeaders(),
         });
         if (!active) return;
         if (response.status === 401 || response.status === 403) {

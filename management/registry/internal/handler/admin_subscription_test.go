@@ -88,6 +88,44 @@ func TestAdminSubscriptionGroupBindingAndGateway(t *testing.T) {
 	assertGatewayAccess(t, gw, deviceToken(t, gw), "blocked")
 }
 
+func TestAdminMyDevicesHeaderOverridesStaleCustomerCookie(t *testing.T) {
+	resetDB(t)
+	adminCid := insertTestCustomer(t, "admin-linked@example.com")
+	staleCid := insertTestCustomer(t, "stale-customer@example.com")
+	mustExec(t, "UPDATE users SET customer_id = ? WHERE username = 'admin'", adminCid)
+	mac := "112233445566"
+	portalGatewayNode(t, mac, adminCid)
+
+	req, _ := http.NewRequest("GET", testServer.URL+"/portal/devices", nil)
+	req.AddCookie(adminCookie())
+	req.AddCookie(customerCookie(staleCid))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, resp, http.StatusOK)
+	var stale []map[string]any
+	decodeBody(t, resp, &stale)
+	if len(stale) != 0 {
+		t.Fatalf("stale customer cookie should yield 0 devices, got %d", len(stale))
+	}
+
+	req2, _ := http.NewRequest("GET", testServer.URL+"/portal/devices", nil)
+	req2.AddCookie(adminCookie())
+	req2.AddCookie(customerCookie(staleCid))
+	req2.Header.Set("X-Hive-Admin-My-Devices", "1")
+	resp2, err := http.DefaultClient.Do(req2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertStatus(t, resp2, http.StatusOK)
+	var linked []map[string]any
+	decodeBody(t, resp2, &linked)
+	if len(linked) != 1 || linked[0]["mac"] != mac {
+		t.Fatalf("admin context should resolve linked customer devices, got %+v", linked)
+	}
+}
+
 func TestAdminSubscriptionGroupAllowsAnyGatewayDevice(t *testing.T) {
 	resetDB(t)
 	// Admin account is not linked to any customer; the device is owned by a
