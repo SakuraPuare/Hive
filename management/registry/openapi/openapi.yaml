@@ -58,6 +58,22 @@ definitions:
       frp_server_addr:
         type: string
     type: object
+  handler.AdminSubscription:
+    properties:
+      created_at:
+        type: string
+      enabled:
+        example: true
+        type: boolean
+      id:
+        example: 1
+        type: integer
+      name:
+        example: 管理员订阅
+        type: string
+      updated_at:
+        type: string
+    type: object
   handler.AnnouncementListResponse:
     properties:
       items:
@@ -565,6 +581,8 @@ definitions:
     type: object
   handler.PortalDevice:
     properties:
+      bound_admin_subscription_id:
+        type: integer
       bound_subscription_id:
         type: integer
       claimed_at:
@@ -1491,6 +1509,11 @@ definitions:
     type: object
   model.Node:
     properties:
+      bound_admin_subscription_id:
+        description: |-
+          BoundAdminSubscriptionID 非空时网关改用管理员订阅（不计费、不过期），
+          与 BoundSubscriptionID 互斥；上游池不再受客户套餐线路限制。
+        type: integer
       bound_subscription_id:
         description: |-
           网关设备计费绑定：非空时，本网关走上游 Hive 节点的流量按此客户订阅的
@@ -1821,6 +1844,28 @@ paths:
       summary: 首页
       tags:
       - dashboard
+  /admin/admin-subscriptions:
+    get:
+      description: 返回可绑定到管理员设备的独立管理员订阅（不计费、不过期）。
+      operationId: ListAdminSubscriptions
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/handler.AdminSubscription'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - AdminSessionCookie: []
+      summary: 列出管理员订阅
+      tags:
+      - admin
   /admin/announcements:
     get:
       description: 分页获取所有公告，按置顶和创建时间排序
@@ -2646,6 +2691,75 @@ paths:
       security:
       - AdminSessionCookie: []
       summary: Get current admin user info
+      tags:
+      - admin
+  /admin/my-devices/{mac}/admin-subscription:
+    delete:
+      description: 解除网关设备的管理员订阅绑定；设备下次同步退化为直连兜底。
+      operationId: UnbindMyDeviceAdminSubscription
+      parameters:
+      - description: 设备 MAC
+        in: path
+        name: mac
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.StatusResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - AdminSessionCookie: []
+      summary: 解除管理员设备的管理员订阅
+      tags:
+      - admin
+    put:
+      consumes:
+      - application/json
+      description: 管理员给自己名下网关设备绑定独立的「管理员订阅」；不计费、不过期、不受套餐线路限制。
+      operationId: BindMyDeviceAdminSubscription
+      parameters:
+      - description: 设备 MAC
+        in: path
+        name: mac
+        required: true
+        type: string
+      - description: 管理员订阅 ID
+        in: body
+        name: body
+        required: true
+        schema:
+          additionalProperties:
+            type: integer
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.StatusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - AdminSessionCookie: []
+      summary: 给管理员设备下发管理员订阅
       tags:
       - admin
   /admin/node-status:

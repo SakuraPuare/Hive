@@ -115,7 +115,27 @@ func (h *Handler) HandleNodeClashConfig(w http.ResponseWriter, r *http.Request) 
 	overrideUUID := ""
 	blocked := true
 	lease := subscriptionLeaseSeconds
-	if self.BoundSubscriptionID != nil && *self.BoundSubscriptionID != 0 {
+	if self.BoundAdminSubscriptionID != nil && *self.BoundAdminSubscriptionID != 0 {
+		// Standalone admin subscription: unmetered, no expiry/quota, and no
+		// customer plan_lines restriction — every eligible upstream node in the
+		// complementary direction is usable as long as the node accepts the
+		// admin identity (subscription_sync) or uses its own legacy UUID.
+		var adminSub struct {
+			XrayUUID string
+		}
+		if err := h.DB.Raw(
+			"SELECT xray_uuid FROM admin_subscriptions WHERE id = ? AND enabled = 1",
+			*self.BoundAdminSubscriptionID,
+		).Scan(&adminSub).Error; err != nil {
+			log.Printf("gateway: query admin subscription %d for node %s: %v", *self.BoundAdminSubscriptionID, mac, err)
+		} else if adminSub.XrayUUID != "" && self.Enabled && self.Status == "active" {
+			overrideUUID = adminSub.XrayUUID
+			blocked = false
+			if len(all) == 0 {
+				blocked = true
+			}
+		}
+	} else if self.BoundSubscriptionID != nil && *self.BoundSubscriptionID != 0 {
 		blocked = true
 		var srow struct {
 			CustomerStatus string

@@ -286,6 +286,12 @@ func (h *Handler) HandleUpdateNode(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusBadRequest, "no valid fields to update")
 		return
 	}
+	// Customer subscription binding and the standalone admin subscription binding
+	// are mutually exclusive; an operator changing bound_subscription_id via the
+	// gateway page clears the admin binding.
+	if _, ok := updates["bound_subscription_id"]; ok {
+		updates["bound_admin_subscription_id"] = nil
+	}
 	if raw, ok := updates["exit_direction"]; ok {
 		rawDir, isString := raw.(string)
 		if !isString {
@@ -525,6 +531,27 @@ func (h *Handler) respondXrayUsers(w http.ResponseWriter, r *http.Request, requi
 			Email: fmt.Sprintf("sub-%d", row.ID),
 		})
 		subIDs = append(subIDs, row.ID)
+	}
+	// Standalone admin subscriptions: unmetered identities (admin-<id>) that
+	// every eligible exit node accepts regardless of customer plan/line mapping.
+	adminEligibility := "AND n.enabled = 1 AND n.status = 'active' AND n.exit_enabled = 1 AND n.owner_exit_enabled = 1 "
+	if requireServer {
+		adminEligibility += "AND n.server_enabled = 1 AND n.owner_customer_id IS NULL "
+	}
+	var adminRows []struct {
+		ID       uint
+		XrayUUID string
+	}
+	if err := h.DB.Raw(
+		"SELECT a.id, a.xray_uuid FROM admin_subscriptions a JOIN nodes n ON n.mac = ? "+
+			adminEligibility+"WHERE a.enabled = 1 AND a.xray_uuid <> '' "+
+			"AND EXISTS (SELECT 1 FROM nodes gw WHERE gw.bound_admin_subscription_id = a.id) ORDER BY a.id", mac,
+	).Scan(&adminRows).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	for _, a := range adminRows {
+		users = append(users, XrayUser{UUID: a.XrayUUID, Email: fmt.Sprintf("admin-%d", a.ID)})
 	}
 	// Owner access is a separate, unmetered identity, never a subscription or
 	// a device-limit entry. Trusted servers cannot serve customer-owned devices.

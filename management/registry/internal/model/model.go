@@ -67,6 +67,10 @@ type Node struct {
 	// UUID 下发（email sub-<id>），由可信出口计入该订阅；未绑定或失效时拒绝转发。
 	BoundSubscriptionID *uint `json:"bound_subscription_id"`
 
+	// BoundAdminSubscriptionID 非空时网关改用管理员订阅（不计费、不过期），
+	// 与 BoundSubscriptionID 互斥；上游池不再受客户套餐线路限制。
+	BoundAdminSubscriptionID *uint `json:"bound_admin_subscription_id"`
+
 	// 设备归属：owner_customer_id 非空即"这台设备属于某客户"，客户可在门户查看/管理。
 	// 认领校验只认 claim_code_hash；claim_code 是管理员面板展示用的明文，
 	// 不出现在节点 JSON 中（见 /admin/nodes/{mac}/claim-code）。
@@ -95,10 +99,10 @@ type DeviceCommand struct {
 }
 
 // NodeCols SELECT 列顺序，用于 LEFT JOIN 查询
-const NodeCols = "n.mac, n.mac6, n.hostname, n.cf_url, n.tunnel_id, n.tailscale_ip, n.easytier_ip, n.frp_port, n.xray_uuid, n.mesh_tunnel_id, n.mesh_ip, n.location, n.note, n.registered_at, n.last_seen, n.server_enabled, n.exit_enabled, n.owner_exit_enabled, n.exit_direction, n.subscription_sync, n.country, n.country_override, n.enabled, n.status, n.weight, n.region, n.gateway_enabled, n.gateway_direction, n.gateway_upstream_mode, n.gateway_upstream_nodes, n.bound_subscription_id, n.owner_customer_id, n.claimed_at, COALESCE(nsc.status, 'unknown') AS probe_status"
+const NodeCols = "n.mac, n.mac6, n.hostname, n.cf_url, n.tunnel_id, n.tailscale_ip, n.easytier_ip, n.frp_port, n.xray_uuid, n.mesh_tunnel_id, n.mesh_ip, n.location, n.note, n.registered_at, n.last_seen, n.server_enabled, n.exit_enabled, n.owner_exit_enabled, n.exit_direction, n.subscription_sync, n.country, n.country_override, n.enabled, n.status, n.weight, n.region, n.gateway_enabled, n.gateway_direction, n.gateway_upstream_mode, n.gateway_upstream_nodes, n.bound_subscription_id, n.bound_admin_subscription_id, n.owner_customer_id, n.claimed_at, COALESCE(nsc.status, 'unknown') AS probe_status"
 
 // NodeColsPlain 用于不需要 JOIN 的场景
-const NodeColsPlain = "mac, mac6, hostname, cf_url, tunnel_id, tailscale_ip, easytier_ip, frp_port, xray_uuid, mesh_tunnel_id, mesh_ip, location, note, registered_at, last_seen, server_enabled, exit_enabled, owner_exit_enabled, exit_direction, subscription_sync, country, country_override, enabled, status, weight, region, gateway_enabled, gateway_direction, gateway_upstream_mode, gateway_upstream_nodes, bound_subscription_id, owner_customer_id, claimed_at"
+const NodeColsPlain = "mac, mac6, hostname, cf_url, tunnel_id, tailscale_ip, easytier_ip, frp_port, xray_uuid, mesh_tunnel_id, mesh_ip, location, note, registered_at, last_seen, server_enabled, exit_enabled, owner_exit_enabled, exit_direction, subscription_sync, country, country_override, enabled, status, weight, region, gateway_enabled, gateway_direction, gateway_upstream_mode, gateway_upstream_nodes, bound_subscription_id, bound_admin_subscription_id, owner_customer_id, claimed_at"
 
 // RelayNode is an admin-only VLESS-over-WS relay endpoint (中转节点).
 // It lives outside nodes so it never enters customer, line or group exports.

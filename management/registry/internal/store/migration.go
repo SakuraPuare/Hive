@@ -779,6 +779,30 @@ SET u.customer_id = c.customer_id
 WHERE u.customer_id IS NULL;
 `,
 	},
+	{
+		version: 43,
+		desc:    "admin_subscriptions: standalone unmetered admin subscription and node binding",
+		up: `
+CREATE TABLE IF NOT EXISTS admin_subscriptions (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(64) NOT NULL,
+    token CHAR(64) NOT NULL UNIQUE,
+    xray_uuid CHAR(36) NOT NULL,
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='管理员订阅（独立订阅，不计费不过期）';
+INSERT IGNORE INTO admin_subscriptions (id, name, token, xray_uuid, enabled, created_at, updated_at)
+VALUES (1, '管理员订阅', SHA2(CONCAT(UUID(), UUID(), RAND()), 256), LOWER(CONCAT(
+    LPAD(HEX(FLOOR(RAND()*4294967296)), 8, '0'), '-',
+    LPAD(HEX(FLOOR(RAND()*65536)), 4, '0'), '-4',
+    LPAD(HEX(FLOOR(RAND()*4096)), 3, '0'), '-',
+    HEX(FLOOR(RAND()*4)+8), LPAD(HEX(FLOOR(RAND()*4096)), 3, '0'), '-',
+    LPAD(HEX(FLOOR(RAND()*281474976710656)), 12, '0')
+)), 1, NOW(), NOW());
+ALTER TABLE nodes ADD COLUMN bound_admin_subscription_id INT UNSIGNED NULL DEFAULT NULL COMMENT '绑定的管理员订阅 ID';
+`,
+	},
 }
 
 // RunMigrations runs all pending migrations in order.

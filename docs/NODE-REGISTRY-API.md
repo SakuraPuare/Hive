@@ -45,6 +45,9 @@
 | GET/POST | /api/admin/relay-nodes | 会话 `subscription:read` / `subscription:write` | 列出/创建管理员专用中转节点（可传 `url` 直接解析 `vless://` 链接） |
 | PATCH/DELETE | /api/admin/relay-nodes/{id} | 会话 `subscription:write` | 更新/删除中转节点 |
 | GET | /api/admin/relay-subscription | 会话 `subscription:read` | 取得管理员中转订阅 token |
+| GET | /api/admin/admin-subscriptions | 会话 `subscription:read` | 列出独立的「管理员订阅」（不计费、不过期、全出口可用） |
+| PUT | /api/admin/my-devices/{mac}/admin-subscription | 会话 `node:write`（需已关联客户账号） | 给管理员名下网关设备绑定管理员订阅，清除客户订阅绑定 |
+| DELETE | /api/admin/my-devices/{mac}/admin-subscription | 会话 `node:write`（需已关联客户账号） | 解除网关设备的管理员订阅绑定，退化为直连兜底 |
 | POST | /api/admin/relay-subscription/reset-token | 会话 `subscription:write` | 重置中转订阅 token，旧链接立即失效 |
 | GET | /api/r/{token} | 路径中的中转订阅 token | 管理员专用中转订阅：只导出启用中的中转节点；`format` 与 UA 协商规则同 `/api/s/{token}`；不会进入客户、线路、分组或全量节点导出 |
 | GET | /api/prometheus-targets | 会话 `prometheus:read` 或 `ADMIN_API_SECRET` | Prometheus file_sd JSON |

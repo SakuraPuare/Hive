@@ -12,10 +12,16 @@ vi.mock('@/lib/auth', () => ({
 
 const mockListDevices = vi.fn();
 const mockBindSubscription = vi.fn();
+const mockListAdminSubs = vi.fn();
+const mockBindAdminSub = vi.fn();
+const mockUnbindAdminSub = vi.fn();
 const mockListCustomers = vi.fn();
 vi.mock('@/src/generated/client', () => ({
   AdminService: {
     adminListCustomers: (...args: unknown[]) => mockListCustomers(...args),
+    listAdminSubscriptions: (...args: unknown[]) => mockListAdminSubs(...args),
+    bindMyDeviceAdminSubscription: (...args: unknown[]) => mockBindAdminSub(...args),
+    unbindMyDeviceAdminSubscription: (...args: unknown[]) => mockUnbindAdminSub(...args),
   },
   PortalService: {
     portalListDevices: (...args: unknown[]) => mockListDevices(...args),
@@ -43,43 +49,46 @@ const device = {
   exit_enabled: true,
   owner_exit_enabled: true,
   bound_subscription_id: undefined,
+  bound_admin_subscription_id: undefined,
   last_seen: '2026-12-22 06:00:00',
 };
-const activeSub = {
-  id: 10,
-  plan_id: 1,
-  status: 'active',
-  expires_at: '2099-01-01T00:00:00Z',
-  traffic_used: 0,
-  traffic_limit: 0,
-  plan_name: 'admin-plan',
-};
+const adminSub = { id: 1, name: '管理员订阅', enabled: true };
 
 describe('Admin my devices page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockListDevices.mockResolvedValue([device]);
     mockBindSubscription.mockResolvedValue({ status: 'ok' });
+    mockListAdminSubs.mockResolvedValue([adminSub]);
+    mockBindAdminSub.mockResolvedValue({ status: 'ok' });
+    mockUnbindAdminSub.mockResolvedValue({ status: 'ok' });
     mockListCustomers.mockResolvedValue({ items: [customer], total: 1, page: 1, limit: 100 });
   });
 
-  it('lists linked admin devices and binds an active admin subscription', async () => {
+  it('lists linked admin devices and binds the standalone admin subscription', async () => {
     const refresh = vi.fn();
-    mockUseCustomer.mockReturnValue({ customer, subscriptions: [activeSub], loading: false, refresh });
+    // Customer plan subscriptions are intentionally expired; admin mode must not use them.
+    mockUseCustomer.mockReturnValue({
+      customer,
+      subscriptions: [{ id: 4, plan_id: 1, status: 'active', expires_at: '2026-12-19T18:08:50Z', traffic_used: 0, traffic_limit: 0, plan_name: 'test' }],
+      loading: false,
+      refresh,
+    });
 
     render(<MyDevicesPage />);
     await waitFor(() => expect(screen.getByText('hive-71195d')).toBeInTheDocument());
+    await waitFor(() => expect(mockListAdminSubs).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole('button', { name: 'portal.subscriptionConfig' }));
     const select = await screen.findByLabelText('portal.subscriptionSelect');
-    fireEvent.change(select, { target: { value: '10' } });
+    fireEvent.change(select, { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'portal.subscriptionBind' }));
 
-    await waitFor(() => expect(mockBindSubscription).toHaveBeenCalledWith({
+    await waitFor(() => expect(mockBindAdminSub).toHaveBeenCalledWith({
       mac: device.mac,
-      requestBody: { subscription_id: 10 },
+      requestBody: { admin_subscription_id: 1 },
     }));
-    expect(mockListDevices).toHaveBeenCalled();
+    expect(mockBindSubscription).not.toHaveBeenCalled();
   });
 
   it('offers to link a customer account when the admin is not linked', async () => {

@@ -36,25 +36,26 @@ func (h *Handler) ownedNode(w http.ResponseWriter, mac string, cid uint) (model.
 // bookkeeping (location/note/region/weight, private heartbeat snapshots) stay
 // out; only the fields below reach a portal user.
 type PortalDevice struct {
-	MAC                  string  `json:"mac"`
-	MAC6                 string  `json:"mac6"`
-	Hostname             string  `json:"hostname"`
-	ProbeStatus          string  `json:"probe_status"`
-	LastSeen             string  `json:"last_seen"`
-	RegisteredAt         string  `json:"registered_at"`
-	Enabled              bool    `json:"enabled"`
-	Status               string  `json:"status"`
-	ExitEnabled          bool    `json:"exit_enabled"`
-	OwnerExitEnabled     bool    `json:"owner_exit_enabled"`
-	GatewayEnabled       bool    `json:"gateway_enabled"`
-	GatewayDirection     string  `json:"gateway_direction"`
-	GatewayUpstreamMode  string  `json:"gateway_upstream_mode"`
-	GatewayUpstreamNodes string  `json:"gateway_upstream_nodes"`
-	BoundSubscriptionID  *uint   `json:"bound_subscription_id"`
-	Country              string  `json:"country"`
-	CountryOverride      string  `json:"country_override"`
-	ClaimedAt            *string `json:"claimed_at"`
-	HotspotCapable       bool    `json:"hotspot_capable"`
+	MAC                      string  `json:"mac"`
+	MAC6                     string  `json:"mac6"`
+	Hostname                 string  `json:"hostname"`
+	ProbeStatus              string  `json:"probe_status"`
+	LastSeen                 string  `json:"last_seen"`
+	RegisteredAt             string  `json:"registered_at"`
+	Enabled                  bool    `json:"enabled"`
+	Status                   string  `json:"status"`
+	ExitEnabled              bool    `json:"exit_enabled"`
+	OwnerExitEnabled         bool    `json:"owner_exit_enabled"`
+	GatewayEnabled           bool    `json:"gateway_enabled"`
+	GatewayDirection         string  `json:"gateway_direction"`
+	GatewayUpstreamMode      string  `json:"gateway_upstream_mode"`
+	GatewayUpstreamNodes     string  `json:"gateway_upstream_nodes"`
+	BoundSubscriptionID      *uint   `json:"bound_subscription_id"`
+	BoundAdminSubscriptionID *uint   `json:"bound_admin_subscription_id"`
+	Country                  string  `json:"country"`
+	CountryOverride          string  `json:"country_override"`
+	ClaimedAt                *string `json:"claimed_at"`
+	HotspotCapable           bool    `json:"hotspot_capable"`
 }
 
 func hotspotCapable(n model.Node) bool {
@@ -81,25 +82,26 @@ func hotspotCapable(n model.Node) bool {
 // portalDevice maps an allowlisted subset of a node onto the customer view.
 func portalDevice(n model.Node) PortalDevice {
 	return PortalDevice{
-		MAC:                  n.MAC,
-		MAC6:                 n.MAC6,
-		Hostname:             n.Hostname,
-		ProbeStatus:          n.ProbeStatus,
-		LastSeen:             n.LastSeen,
-		RegisteredAt:         n.RegisteredAt,
-		Enabled:              n.Enabled,
-		Status:               n.Status,
-		ExitEnabled:          n.ExitEnabled,
-		OwnerExitEnabled:     n.OwnerExitEnabled,
-		GatewayEnabled:       n.GatewayEnabled,
-		GatewayDirection:     n.GatewayDirection,
-		GatewayUpstreamMode:  n.GatewayUpstreamMode,
-		GatewayUpstreamNodes: n.GatewayUpstreamNodes,
-		BoundSubscriptionID:  n.BoundSubscriptionID,
-		Country:              n.Country,
-		CountryOverride:      n.CountryOverride,
-		ClaimedAt:            n.ClaimedAt,
-		HotspotCapable:       hotspotCapable(n),
+		MAC:                      n.MAC,
+		MAC6:                     n.MAC6,
+		Hostname:                 n.Hostname,
+		ProbeStatus:              n.ProbeStatus,
+		LastSeen:                 n.LastSeen,
+		RegisteredAt:             n.RegisteredAt,
+		Enabled:                  n.Enabled,
+		Status:                   n.Status,
+		ExitEnabled:              n.ExitEnabled,
+		OwnerExitEnabled:         n.OwnerExitEnabled,
+		GatewayEnabled:           n.GatewayEnabled,
+		GatewayDirection:         n.GatewayDirection,
+		GatewayUpstreamMode:      n.GatewayUpstreamMode,
+		GatewayUpstreamNodes:     n.GatewayUpstreamNodes,
+		BoundSubscriptionID:      n.BoundSubscriptionID,
+		BoundAdminSubscriptionID: n.BoundAdminSubscriptionID,
+		Country:                  n.Country,
+		CountryOverride:          n.CountryOverride,
+		ClaimedAt:                n.ClaimedAt,
+		HotspotCapable:           hotspotCapable(n),
 	}
 }
 
@@ -185,7 +187,7 @@ func (h *Handler) HandlePortalClaimDevice(w http.ResponseWriter, r *http.Request
 	// 原子条件更新：只在 hash 匹配且尚未被认领时绑定。RowsAffected 是竞态安全的
 	// 单一判定点——防止两人同时认领同一设备、以及重复认领。
 	res := h.DB.Exec(
-		"UPDATE nodes SET owner_customer_id = ?, claimed_at = ?, bound_subscription_id = NULL, owner_exit_enabled = 1, owner_access_token = NULL, owner_xray_uuid = NULL "+
+		"UPDATE nodes SET owner_customer_id = ?, claimed_at = ?, bound_subscription_id = NULL, bound_admin_subscription_id = NULL, owner_exit_enabled = 1, owner_access_token = NULL, owner_xray_uuid = NULL "+
 			"WHERE claim_code_hash = ? AND claim_code_hash <> '' AND owner_customer_id IS NULL AND server_enabled = 0",
 		cid, now, hashClaimCode(body.Code),
 	)
@@ -273,7 +275,7 @@ func (h *Handler) HandlePortalBindDeviceSubscription(w http.ResponseWriter, r *h
 	}
 
 	res := h.DB.Exec(
-		"UPDATE nodes SET bound_subscription_id = ? "+
+		"UPDATE nodes SET bound_subscription_id = ?, bound_admin_subscription_id = NULL "+
 			"WHERE mac = ? AND owner_customer_id = ? AND server_enabled = 0 AND gateway_enabled = 1",
 		req.SubscriptionID, mac, cid,
 	)
@@ -305,7 +307,7 @@ func (h *Handler) HandlePortalUnbindDeviceSubscription(w http.ResponseWriter, r 
 		return
 	}
 	if err := h.DB.Exec(
-		"UPDATE nodes SET bound_subscription_id = NULL WHERE mac = ? AND owner_customer_id = ? AND server_enabled = 0",
+		"UPDATE nodes SET bound_subscription_id = NULL, bound_admin_subscription_id = NULL WHERE mac = ? AND owner_customer_id = ? AND server_enabled = 0",
 		mac, cid,
 	).Error; err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
@@ -358,9 +360,15 @@ func (h *Handler) HandlePortalSetDeviceGateway(w http.ResponseWriter, r *http.Re
 	// 直连模式不需要上游。代理方向与已绑定订阅的线路必须能配出一台上游：
 	// 境内网关要境外节点、境外网关要回国节点。配不出来时只剩直连兜底，
 	// 先拦下并说明要先换订阅，而不是让用户以为切换成功、实际什么都代理不了。
-	if dir != "direct" && node.BoundSubscriptionID != nil && *node.BoundSubscriptionID != 0 && !h.gatewayDirectionHasUpstream(node, directionForNode(dir, effectiveNodeCountry(node))) {
-		h.jsonErr(w, http.StatusConflict, "当前订阅的线路里没有该分流方向可用的上游节点，请先改绑对应方向的订阅")
-		return
+	if dir != "direct" {
+		if node.BoundSubscriptionID != nil && *node.BoundSubscriptionID != 0 && !h.gatewayDirectionHasUpstream(node, directionForNode(dir, effectiveNodeCountry(node))) {
+			h.jsonErr(w, http.StatusConflict, "当前订阅的线路里没有该分流方向可用的上游节点，请先改绑对应方向的订阅")
+			return
+		}
+		if node.BoundAdminSubscriptionID != nil && *node.BoundAdminSubscriptionID != 0 && !h.gatewayDirectionHasAdminUpstream(node, directionForNode(dir, effectiveNodeCountry(node))) {
+			h.jsonErr(w, http.StatusConflict, "管理员订阅没有该分流方向可用的上游节点")
+			return
+		}
 	}
 	if err := h.DB.Exec(
 		"UPDATE nodes SET gateway_direction = ? WHERE mac = ? AND owner_customer_id = ?",
@@ -433,7 +441,7 @@ func (h *Handler) HandlePortalUnbindDevice(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := h.DB.Exec(
-		"UPDATE nodes SET owner_customer_id = NULL, claimed_at = NULL, bound_subscription_id = NULL, owner_exit_enabled = 1, owner_access_token = NULL, owner_xray_uuid = NULL WHERE mac = ? AND owner_customer_id = ?",
+		"UPDATE nodes SET owner_customer_id = NULL, claimed_at = NULL, bound_subscription_id = NULL, bound_admin_subscription_id = NULL, owner_exit_enabled = 1, owner_access_token = NULL, owner_xray_uuid = NULL WHERE mac = ? AND owner_customer_id = ?",
 		mac, cid,
 	).Error; err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
@@ -461,6 +469,19 @@ func effectiveNodeCountry(n model.Node) string {
 // gatewayDirectionHasUpstream reports whether the node's bound subscription
 // yields at least one eligible upstream in the complementary direction, the
 // same predicate the gateway renderer applies.
+func (h *Handler) gatewayDirectionHasAdminUpstream(node model.Node, direction string) bool {
+	upstream := gatewayUpstreamDirection(direction, nodeDirection(node))
+	var count int64
+	if err := h.DB.Raw(
+		"SELECT COUNT(*) FROM nodes WHERE mac <> ? AND enabled = 1 AND exit_enabled = 1 AND owner_exit_enabled = 1 "+
+			"AND status = 'active' AND cf_url <> '' AND xray_uuid <> '' AND exit_direction = ?",
+		node.MAC, upstream,
+	).Scan(&count).Error; err != nil {
+		return false
+	}
+	return count > 0
+}
+
 func (h *Handler) gatewayDirectionHasUpstream(node model.Node, direction string) bool {
 	planID := uint(0)
 	if err := h.DB.Raw("SELECT plan_id FROM customer_subscriptions WHERE id = ?", *node.BoundSubscriptionID).Scan(&planID).Error; err != nil || planID == 0 {

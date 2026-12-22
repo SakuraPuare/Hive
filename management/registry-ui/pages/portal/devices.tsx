@@ -74,6 +74,8 @@ const DEFAULT_HOTSPOT_CONFIG: HotspotConfig = {
   ssid2g: '', ssid5g: '', psk: '', country: 'CN', channel5g: '149', width5g: '80', preferBand: '5',
 };
 
+type AdminSubscriptionOption = { id?: number; name?: string; enabled?: boolean };
+
 // 命令状态 → chip 样式。pending/sent=进行中，done=成功，failed/expired=失败。
 function CommandStatusChip({ status }: { status?: string }) {
   const t = useTranslations('portal');
@@ -144,6 +146,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
   const [selectedSubID, setSelectedSubID] = useState('');
   const [bindingSub, setBindingSub] = useState(false);
   const [unbindingSub, setUnbindingSub] = useState(false);
+  const [adminSubs, setAdminSubs] = useState<AdminSubscriptionOption[]>([]);
 
   // 网关 Mihomo 面板：地址/密钥 + 门户内实时流量（registry 代理节点 9090）
   const [dashDevice, setDashDevice] = useState<model_Node | null>(null);
@@ -175,6 +178,21 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     if (!authLoading && !customer) { router.replace('/portal/login'); return; }
     if (!authLoading && customer) loadDevices();
   }, [adminMode, adminLoading, adminUser, authLoading, customer, router, loadDevices]);
+
+  useEffect(() => {
+    if (!adminMode || !customer) return;
+    let active = true;
+    const loadAdminSubs = async () => {
+      try {
+        const data = await sessionApi(AdminService.listAdminSubscriptions());
+        if (active) setAdminSubs(data ?? []);
+      } catch {
+        if (active) setAdminSubs([]);
+      }
+    };
+    void loadAdminSubs();
+    return () => { active = false; };
+  }, [adminMode, customer]);
 
   const toggleExit = useCallback(async (device: model_Node, enabled: boolean) => {
     if (!device.mac) return;
@@ -369,10 +387,17 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     if (!Number.isInteger(subscriptionID) || subscriptionID <= 0) return;
     setBindingSub(true);
     try {
-      await portalSessionApi(PortalService.portalBindDeviceSubscription({
-        mac: subDevice.mac!,
-        requestBody: { subscription_id: subscriptionID },
-      }));
+      if (adminMode) {
+        await portalSessionApi(AdminService.bindMyDeviceAdminSubscription({
+          mac: subDevice.mac!,
+          requestBody: { admin_subscription_id: subscriptionID },
+        }));
+      } else {
+        await portalSessionApi(PortalService.portalBindDeviceSubscription({
+          mac: subDevice.mac!,
+          requestBody: { subscription_id: subscriptionID },
+        }));
+      }
       toast.success(t('subscriptionBindSuccess'));
       setSubDevice(null);
       loadDevices();
@@ -381,13 +406,17 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     } finally {
       setBindingSub(false);
     }
-  }, [subDevice, selectedSubID, t, toast, loadDevices]);
+  }, [adminMode, subDevice, selectedSubID, t, toast, loadDevices]);
 
   const unbindSubscription = useCallback(async () => {
     if (!subDevice) return;
     setUnbindingSub(true);
     try {
-      await portalSessionApi(PortalService.portalUnbindDeviceSubscription({ mac: subDevice.mac! }));
+      if (adminMode) {
+        await portalSessionApi(AdminService.unbindMyDeviceAdminSubscription({ mac: subDevice.mac! }));
+      } else {
+        await portalSessionApi(PortalService.portalUnbindDeviceSubscription({ mac: subDevice.mac! }));
+      }
       toast.success(t('subscriptionUnbindSuccess'));
       setSubDevice(null);
       loadDevices();
@@ -396,7 +425,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     } finally {
       setUnbindingSub(false);
     }
-  }, [subDevice, t, toast, loadDevices]);
+  }, [adminMode, subDevice, t, toast, loadDevices]);
 
   const openFreeSubscription = useCallback(async (device: model_Node) => {
     if (!device.mac) return;
@@ -494,6 +523,15 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
     const sub = subscriptions.find((s) => s.id === id);
     return sub?.plan_name || t('subscriptionFallback', { id });
   };
+  const adminSubLabel = (id?: number | null) => {
+    if (!id) return '';
+    const sub = adminSubs.find((s) => s.id === id);
+    return sub?.name || t('subscriptionAdminFallback', { id });
+  };
+  const adminSubOptions = adminSubs.filter((s) => s.enabled !== false);
+  const dialogSubOptions = adminMode ? adminSubOptions : activeSubscriptions;
+  const subDialogBoundID = adminMode ? (subDevice?.bound_admin_subscription_id ?? null) : (subDevice?.bound_subscription_id ?? null);
+  const subDialogBoundLabel = adminMode ? adminSubLabel(subDialogBoundID) : subscriptionLabel(subDialogBoundID);
 
   const dashboard = dashInfo?.mac === dashDevice?.mac ? dashInfo : null;
   const sampleNote = (sampledAt: string | null, staleAfterMs: number) => {
@@ -518,7 +556,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
       <PageHeader
         icon={<RouterIcon />}
         title={t('devicesTitle')}
-        description={t('devicesDesc')}
+        description={adminMode ? t('devicesDescAdmin') : t('devicesDesc')}
         actions={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={loadDevices} loading={loading} className="gap-2">
@@ -597,7 +635,9 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {d.gateway_enabled
-                        ? (d.bound_subscription_id ? subscriptionLabel(d.bound_subscription_id) : t('subscriptionUnbound'))
+                        ? (d.bound_admin_subscription_id
+                            ? (adminMode ? t('subscriptionAdminLabel', { name: adminSubLabel(d.bound_admin_subscription_id) }) : t('subscriptionAdminGeneric'))
+                            : d.bound_subscription_id ? subscriptionLabel(d.bound_subscription_id) : t('subscriptionUnbound'))
                         : '—'}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
@@ -974,9 +1014,9 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">{t('subscriptionDialogHint')}</p>
-            {subDevice?.bound_subscription_id ? (
+            {subDialogBoundID ? (
               <div className="rounded-lg border border-md-outline-variant bg-md-surface-container-low p-3">
-                <p className="text-sm font-500">{t('subscriptionCurrent', { plan: subscriptionLabel(subDevice.bound_subscription_id) })}</p>
+                <p className="text-sm font-500">{t('subscriptionCurrent', { plan: subDialogBoundLabel })}</p>
                 <Button variant="ghost" size="sm" className="mt-2 text-md-error hover:bg-md-error/10"
                   onClick={unbindSubscription} loading={unbindingSub}>
                   {t('subscriptionUnbind')}
@@ -992,24 +1032,30 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                 onChange={(e) => setSelectedSubID(e.target.value)}
               >
                 <option value="">{t('subscriptionSelectPlaceholder')}</option>
-                {activeSubscriptions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {t('subscriptionOption', {
-                      plan: s.plan_name || t('subscriptionFallback', { id: s.id ?? 0 }),
-                      expires: s.expires_at ? fmt.dateTime(s.expires_at) : '—',
-                    })}
-                  </option>
-                ))}
+                {adminMode
+                  ? adminSubOptions.map((s) => (
+                      <option key={s.id} value={s.id ?? ''}>
+                        {t('subscriptionAdminOption', { name: s.name || t('subscriptionAdminFallback', { id: s.id ?? 0 }) })}
+                      </option>
+                    ))
+                  : activeSubscriptions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {t('subscriptionOption', {
+                          plan: s.plan_name || t('subscriptionFallback', { id: s.id ?? 0 }),
+                          expires: s.expires_at ? fmt.dateTime(s.expires_at) : '—',
+                        })}
+                      </option>
+                    ))}
               </select>
-              {activeSubscriptions.length === 0 && (
-                <p className="text-xs text-md-error">{t('subscriptionNoActive')}</p>
+              {dialogSubOptions.length === 0 && (
+                <p className="text-xs text-md-error">{adminMode ? t('subscriptionNoAdmin') : t('subscriptionNoActive')}</p>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">{t('subscriptionSyncHint')}</p>
+            <p className="text-xs text-muted-foreground">{adminMode ? t('subscriptionAdminHint') : t('subscriptionSyncHint')}</p>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setSubDevice(null)}>{tCommon('cancel')}</Button>
-            <Button onClick={submitSubscription} loading={bindingSub} disabled={!selectedSubID || activeSubscriptions.length === 0}>
+            <Button onClick={submitSubscription} loading={bindingSub} disabled={!selectedSubID || dialogSubOptions.length === 0}>
               {t('subscriptionBind')}
             </Button>
           </DialogFooter>

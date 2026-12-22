@@ -117,7 +117,7 @@ func resetDB(t *testing.T) {
 	t.Helper()
 	testDB.Exec("SET FOREIGN_KEY_CHECKS = 0")
 	for _, table := range []string{
-		"relay_nodes", "relay_subscription",
+		"admin_subscriptions", "relay_nodes", "relay_subscription",
 		"subscription_online_devices", "node_traffic_counters", "node_accounting_state", "server_credentials", "device_credentials", "order_fulfillments", "referrals", "ota_assignments", "ota_rollouts", "node_commands", "easytier_allocations",
 		"ticket_replies", "tickets", "traffic_logs", "customer_subscriptions",
 		"orders", "promo_codes", "risk_events", "password_reset_codes", "customers",
@@ -133,6 +133,7 @@ func resetDB(t *testing.T) {
 		testDB.Exec("TRUNCATE TABLE `" + table + "`")
 	}
 	testDB.Exec("SET FOREIGN_KEY_CHECKS = 1")
+	testDB.Exec("INSERT INTO admin_subscriptions (id, name, token, xray_uuid, enabled, created_at, updated_at) VALUES (1, '管理员订阅', REPEAT('a', 64), '99999999-8888-4777-8666-555555555555', 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())")
 
 	store.BootstrapSuperadmin(testDB, testCfg.AdminUser, testCfg.AdminPass)
 	store.BootstrapRBAC(testDB)

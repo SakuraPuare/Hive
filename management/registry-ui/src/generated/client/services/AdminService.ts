@@ -6,6 +6,7 @@ import type { handler_AdminClaimCodeResponse } from '../models/handler_AdminClai
 import type { handler_AdminLoginRequest } from '../models/handler_AdminLoginRequest';
 import type { handler_AdminReferralListResponse } from '../models/handler_AdminReferralListResponse';
 import type { handler_AdminSSHConfigResponse } from '../models/handler_AdminSSHConfigResponse';
+import type { handler_AdminSubscription } from '../models/handler_AdminSubscription';
 import type { handler_AnnouncementListResponse } from '../models/handler_AnnouncementListResponse';
 import type { handler_AnnouncementRequest } from '../models/handler_AnnouncementRequest';
 import type { handler_AssignDeviceRequest } from '../models/handler_AssignDeviceRequest';
@@ -81,6 +82,21 @@ import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class AdminService {
+    /**
+     * 列出管理员订阅
+     * 返回可绑定到管理员设备的独立管理员订阅（不计费、不过期）。
+     * @returns handler_AdminSubscription OK
+     * @throws ApiError
+     */
+    public static listAdminSubscriptions(): CancelablePromise<Array<handler_AdminSubscription>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/admin/admin-subscriptions',
+            errors: {
+                500: `Internal Server Error`,
+            },
+        });
+    }
     /**
      * 获取公告列表
      * 分页获取所有公告，按置顶和创建时间排序
@@ -814,6 +830,65 @@ export class AdminService {
             url: '/admin/me',
             errors: {
                 401: `Unauthorized`,
+            },
+        });
+    }
+    /**
+     * 解除管理员设备的管理员订阅
+     * 解除网关设备的管理员订阅绑定；设备下次同步退化为直连兜底。
+     * @returns handler_StatusResponse OK
+     * @throws ApiError
+     */
+    public static unbindMyDeviceAdminSubscription({
+        mac,
+    }: {
+        /**
+         * 设备 MAC
+         */
+        mac: string,
+    }): CancelablePromise<handler_StatusResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/admin/my-devices/{mac}/admin-subscription',
+            path: {
+                'mac': mac,
+            },
+            errors: {
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 给管理员设备下发管理员订阅
+     * 管理员给自己名下网关设备绑定独立的「管理员订阅」；不计费、不过期、不受套餐线路限制。
+     * @returns handler_StatusResponse OK
+     * @throws ApiError
+     */
+    public static bindMyDeviceAdminSubscription({
+        mac,
+        requestBody,
+    }: {
+        /**
+         * 设备 MAC
+         */
+        mac: string,
+        /**
+         * 管理员订阅 ID
+         */
+        requestBody: Record<string, number>,
+    }): CancelablePromise<handler_StatusResponse> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/admin/my-devices/{mac}/admin-subscription',
+            path: {
+                'mac': mac,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                400: `Bad Request`,
+                404: `Not Found`,
+                409: `Conflict`,
             },
         });
     }
