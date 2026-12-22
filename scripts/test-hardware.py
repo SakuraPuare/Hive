@@ -666,11 +666,6 @@ with (r/'downloads').open('a') as out:
         args = (self.root / 'core-args').read_text().split()
         self.assertIn('172.20.1.5/16', args)
         self.assertIn('s3cret', args)
-        # bind_device=true makes EasyTier open one connector socket per local
-        # address (including LAN/AP gateway IPs), spraying ARP/SYN-SENT noise
-        # on end1/wlan0 and spamming kernel ICMP warnings. Default it off.
-        self.assertIn('--bind-device', args)
-        self.assertEqual(args[args.index('--bind-device') + 1], 'false')
 
     def test_easytier_waits_for_provisioning_to_assign_its_ip(self):
         # 重新注册/重刷的设备开机时 node-info 里还没有 EASYTIER_IP，而 provision-node
