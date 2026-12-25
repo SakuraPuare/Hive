@@ -2608,6 +2608,51 @@ paths:
       summary: 删除订阅组
       tags:
         - admin
+    patch:
+      description: 修改指定订阅组的名称
+      operationId: AdminUpdateSubscriptionGroup
+      parameters:
+        - description: 订阅组 ID
+          in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/handler.UpdateGroupRequest"
+        description: 要更新的字段
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/model.SubscriptionGroup"
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/handler.ErrorResponse"
+        "404":
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/handler.ErrorResponse"
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/handler.ErrorResponse"
+      summary: 更新订阅组
+      tags:
+        - admin
   "/admin/subscription-groups/{id}/nodes":
     get:
       description: 返回指定订阅组的节点 MAC 列表
@@ -6897,6 +6942,11 @@ components:
         nickname:
           type: string
         status:
+          type: string
+      type: object
+    handler.UpdateGroupRequest:
+      properties:
+        name:
           type: string
       type: object
     handler.UpdateLineRequest:

@@ -14,6 +14,12 @@ const mockDeleteRelayNode = vi.fn();
 const mockResetRelayToken = vi.fn();
 const mockGetGroupNodes = vi.fn();
 const mockSetGroupNodes = vi.fn();
+const mockUpdateGroup = vi.fn();
+const mockToastSuccess = vi.hoisted(() => vi.fn());
+
+vi.mock('@/components/ui/toast', () => ({
+  useToast: () => ({ success: mockToastSuccess, error: vi.fn(), info: vi.fn() }),
+}));
 
 vi.mock('@/src/generated/client', () => ({
   SubscriptionService: {
@@ -23,6 +29,7 @@ vi.mock('@/src/generated/client', () => ({
   AdminService: {
     adminListSubscriptionGroups: () => mockListGroups(),
     adminCreateSubscriptionGroup: vi.fn(),
+    adminUpdateSubscriptionGroup: (args: unknown) => mockUpdateGroup(args),
     adminDeleteSubscriptionGroup: vi.fn(),
     adminSetSubscriptionGroupNodes: (args: unknown) => mockSetGroupNodes(args),
     adminGetSubscriptionGroupNodes: (args: unknown) => mockGetGroupNodes(args),
@@ -84,6 +91,7 @@ describe('Subscriptions page', () => {
     mockResetRelayToken.mockResolvedValue({ token: 'n'.repeat(64) });
     mockGetGroupNodes.mockResolvedValue([]);
     mockSetGroupNodes.mockResolvedValue(undefined);
+    mockUpdateGroup.mockResolvedValue(mockGroups[0]);
   });
 
   it('renders subscription groups after loading', async () => {
@@ -246,6 +254,68 @@ describe('Subscriptions page', () => {
     expect(within(row).getByRole('button', { name: 'subscriptions.copyLink' })).toBeDisabled();
     expect(within(row).getByRole('button', { name: 'subscriptions.showQr' })).toBeDisabled();
     expect(within(row).queryByText(/\/api\/s\//)).not.toBeInTheDocument();
+  });
+
+  describe('rename group', () => {
+    async function openRenameDialog() {
+      const user = userEvent.setup();
+      render(<Subscriptions />);
+      const row = (await screen.findByText('基础组')).closest('tr')!;
+      await user.click(within(row).getByRole('button', { name: 'subscriptions.renameGroup' }));
+      const dialog = await screen.findByRole('dialog');
+      return { user, dialog };
+    }
+
+    it('renames a group with a trimmed name on Enter and reloads groups', async () => {
+      const { user, dialog } = await openRenameDialog();
+      const input = within(dialog).getByLabelText('subscriptions.groupName');
+      expect(input).toHaveValue('基础组');
+
+      await user.clear(input);
+      await user.type(input, ' 新名字 {Enter}');
+
+      await waitFor(() => {
+        expect(mockUpdateGroup).toHaveBeenCalledWith({
+          id: 1,
+          requestBody: { name: '新名字' },
+        });
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(mockToastSuccess).toHaveBeenCalledWith('subscriptions.groupRenamed');
+      await waitFor(() => {
+        expect(mockListGroups).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('disables submit for an empty name and cancel closes without saving', async () => {
+      const { user, dialog } = await openRenameDialog();
+      const input = within(dialog).getByLabelText('subscriptions.groupName');
+      const submit = within(dialog).getByRole('button', { name: 'subscriptions.renameGroup' });
+
+      await user.clear(input);
+      expect(submit).toBeDisabled();
+
+      await user.click(within(dialog).getByRole('button', { name: 'common.cancel' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(mockUpdateGroup).not.toHaveBeenCalled();
+    });
+
+    it('shows the failure message inline and keeps the dialog open', async () => {
+      mockUpdateGroup.mockRejectedValueOnce({ error: 'name already exists' });
+      const { user, dialog } = await openRenameDialog();
+
+      await user.click(within(dialog).getByRole('button', { name: 'subscriptions.renameGroup' }));
+
+      await waitFor(() => {
+        expect(within(dialog).getByRole('alert')).toHaveTextContent('name already exists');
+      });
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(mockToastSuccess).not.toHaveBeenCalled();
+    });
   });
 
   it('shows create group button', async () => {

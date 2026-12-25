@@ -126,6 +126,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	// ── 订阅分组管理 ──────────────────────────────────────────────────────
 	mux.HandleFunc("GET /admin/subscription-groups", perm("subscription:read")(h.HandleListGroups))
 	mux.HandleFunc("POST /admin/subscription-groups", perm("subscription:write")(h.HandleCreateGroup))
+	mux.HandleFunc("PATCH /admin/subscription-groups/{id}", perm("subscription:write")(h.HandleUpdateGroup))
 	mux.HandleFunc("DELETE /admin/subscription-groups/{id}", perm("subscription:write")(h.HandleDeleteGroup))
 	mux.HandleFunc("GET /admin/subscription-groups/{id}/nodes", perm("subscription:read")(h.HandleGetGroupNodes))
 	mux.HandleFunc("PUT /admin/subscription-groups/{id}/nodes", perm("subscription:write")(h.HandleSetGroupNodes))

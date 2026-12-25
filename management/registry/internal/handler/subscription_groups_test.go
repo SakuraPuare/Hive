@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"hive/registry/internal/model"
 )
 
 func TestCreateSubscriptionGroup(t *testing.T) {
@@ -122,6 +124,124 @@ func TestSetGroupNodes_ReplaceExisting(t *testing.T) {
 	if len(nodes) != 1 {
 		t.Fatalf("expected 1 node after replace, got %d", len(nodes))
 	}
+}
+
+func TestUpdateSubscriptionGroup(t *testing.T) {
+	resetDB(t)
+	insertSubTestNode(t, "112233445566")
+	groupID, token := createTestGroup(t, "Old Name")
+	relayID := createTestRelay(t, "中转改名", testRelayServer, testRelayUUID, "/relayws?ed=2560", 24080, true)
+	resp := doJSON("PUT", fmt.Sprintf("/admin/subscription-groups/%d/nodes", groupID), SetGroupNodesRequest{
+		Nodes: []string{"112233445566", relayToken(relayID)},
+	}, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
+	resp.Body.Close()
+
+	// Rename trims surrounding whitespace and returns the full updated row.
+	resp = doJSON("PATCH", fmt.Sprintf("/admin/subscription-groups/%d", groupID), map[string]any{
+		"name": "  New Name  ",
+	}, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
+	var updated model.SubscriptionGroup
+	decodeBody(t, resp, &updated)
+	if updated.ID != uint(groupID) {
+		t.Fatalf("id = %d, want %d", updated.ID, groupID)
+	}
+	if updated.Name != "New Name" {
+		t.Fatalf("name = %q, want %q", updated.Name, "New Name")
+	}
+	if updated.Token != token {
+		t.Fatalf("token changed: %q, want %q", updated.Token, token)
+	}
+	if updated.NodeCount != 2 {
+		t.Fatalf("node_count = %d, want 2 (node + relay)", updated.NodeCount)
+	}
+	if updated.CreatedAt == "" || updated.UpdatedAt == "" {
+		t.Fatalf("missing timestamps: %+v", updated)
+	}
+
+	// Persisted in the list endpoint with the same node_count.
+	resp = doJSON("GET", "/admin/subscription-groups", nil, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
+	var groups []model.SubscriptionGroup
+	decodeBody(t, resp, &groups)
+	if len(groups) != 1 || groups[0].Name != "New Name" || groups[0].NodeCount != 2 {
+		t.Fatalf("group list after rename = %+v", groups)
+	}
+	if n := scalar(t, "SELECT COUNT(*) FROM subscription_groups WHERE id = ? AND name = ?", groupID, "New Name"); n != 1 {
+		t.Fatalf("renamed row count = %d, want 1", n)
+	}
+
+	// Exactly 64 runes is allowed (column is VARCHAR(64)).
+	maxName := strings.Repeat("名", 64)
+	resp = doJSON("PATCH", fmt.Sprintf("/admin/subscription-groups/%d", groupID), map[string]any{
+		"name": maxName,
+	}, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
+	if got := parseJSON(resp)["name"]; got != maxName {
+		t.Fatalf("64-rune name not persisted: %v", got)
+	}
+}
+
+func TestUpdateSubscriptionGroup_Validation(t *testing.T) {
+	resetDB(t)
+	groupID, _ := createTestGroup(t, "Keep Me")
+	path := fmt.Sprintf("/admin/subscription-groups/%d", groupID)
+
+	cases := []struct {
+		name string
+		body any
+	}{
+		{"empty", map[string]any{"name": ""}},
+		{"whitespace only", map[string]any{"name": "   \t\n"}},
+		{"missing field", map[string]any{}},
+		{"too long", map[string]any{"name": strings.Repeat("x", 65)}},
+		{"too long multibyte", map[string]any{"name": strings.Repeat("界", 65)}},
+		{"invalid json", "not-an-object"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := doJSON("PATCH", path, tc.body, adminCookie())
+			assertStatus(t, resp, http.StatusBadRequest)
+			resp.Body.Close()
+		})
+	}
+
+	// Invalid id is a 400, independent of body validity.
+	resp := doJSON("PATCH", "/admin/subscription-groups/abc", map[string]any{"name": "Valid"}, adminCookie())
+	assertStatus(t, resp, http.StatusBadRequest)
+	resp.Body.Close()
+
+	// Failed updates must leave the row untouched.
+	resp = doJSON("GET", "/admin/subscription-groups", nil, adminCookie())
+	assertStatus(t, resp, http.StatusOK)
+	var groups []model.SubscriptionGroup
+	decodeBody(t, resp, &groups)
+	if len(groups) != 1 || groups[0].Name != "Keep Me" {
+		t.Fatalf("group mutated by rejected requests: %+v", groups)
+	}
+}
+
+func TestUpdateSubscriptionGroup_NotFound(t *testing.T) {
+	resetDB(t)
+
+	resp := doJSON("PATCH", "/admin/subscription-groups/99999", map[string]any{"name": "Ghost"}, adminCookie())
+	assertStatus(t, resp, http.StatusNotFound)
+	body := parseJSON(resp)
+	if body["error"] != "group not found" {
+		t.Fatalf("error = %v, want group not found", body["error"])
+	}
+}
+
+func TestUpdateSubscriptionGroup_PermissionDenied(t *testing.T) {
+	resetDB(t)
+	groupID, _ := createTestGroup(t, "Locked")
+	createTestUser(t, "viewer-rename", "pass123", "viewer")
+	cookie := userCookieWithRole("viewer-rename", "viewer")
+
+	resp := doJSON("PATCH", fmt.Sprintf("/admin/subscription-groups/%d", groupID), map[string]any{"name": "Hijack"}, cookie)
+	assertStatus(t, resp, http.StatusForbidden)
+	resp.Body.Close()
 }
 
 func TestResetGroupToken(t *testing.T) {

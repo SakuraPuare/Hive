@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"hive/registry/internal/middleware"
 	"hive/registry/internal/model"
@@ -18,6 +19,10 @@ import (
 )
 
 type CreateGroupRequest struct {
+	Name string `json:"name"`
+}
+
+type UpdateGroupRequest struct {
 	Name string `json:"name"`
 }
 
@@ -119,6 +124,62 @@ func (h *Handler) HandleCreateGroup(w http.ResponseWriter, r *http.Request) {
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
+}
+
+// HandleUpdateGroup handles PATCH /admin/subscription-groups/{id}
+// @Summary      更新订阅组
+// @ID           AdminUpdateSubscriptionGroup
+// @Description  修改指定订阅组的名称
+// @Tags         admin
+// @Accept       json
+// @Produce      json
+// @Param        id path int true "订阅组 ID"
+// @Param        body body UpdateGroupRequest true "要更新的字段"
+// @Success      200 {object} model.SubscriptionGroup
+// @Failure      400 {object} ErrorResponse
+// @Failure      404 {object} ErrorResponse
+// @Failure      500 {object} ErrorResponse
+// @Router       /admin/subscription-groups/{id} [patch]
+func (h *Handler) HandleUpdateGroup(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseUint(r.PathValue("id"), 10, 64)
+	if err != nil {
+		h.jsonErr(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var req UpdateGroupRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.jsonErr(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		h.jsonErr(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	if utf8.RuneCountInString(req.Name) > 64 {
+		h.jsonErr(w, http.StatusBadRequest, "name too long")
+		return
+	}
+	var existing model.SubscriptionGroup
+	if err := h.DB.Raw("SELECT id FROM subscription_groups WHERE id=?", id).Scan(&existing).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	if existing.ID == 0 {
+		h.jsonErr(w, http.StatusNotFound, "group not found")
+		return
+	}
+	now := time.Now().UTC().Format(model.TimeLayout)
+	if err := h.DB.Exec("UPDATE subscription_groups SET name=?, updated_at=? WHERE id=?", req.Name, now, id).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	group := model.SubscriptionGroup{}
+	if err := h.DB.Raw("SELECT g.id, g.name, g.token, (SELECT COUNT(*) FROM subscription_group_nodes gn WHERE gn.group_id = g.id) + (SELECT COUNT(*) FROM subscription_group_relays gr WHERE gr.group_id = g.id) AS node_count, g.created_at, g.updated_at FROM subscription_groups g WHERE g.id = ?", id).Scan(&group).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
+	}
+	h.jsonOK(w, group)
 }
 
 // HandleDeleteGroup handles DELETE /admin/subscription-groups/{id}

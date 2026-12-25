@@ -104,6 +104,7 @@ export type { handler_TicketListResponse } from './models/handler_TicketListResp
 export type { handler_TicketReplyRequest } from './models/handler_TicketReplyRequest';
 export type { handler_TrafficSummaryResponse } from './models/handler_TrafficSummaryResponse';
 export type { handler_UpdateCustomerRequest } from './models/handler_UpdateCustomerRequest';
+export type { handler_UpdateGroupRequest } from './models/handler_UpdateGroupRequest';
 export type { handler_UpdateLineRequest } from './models/handler_UpdateLineRequest';
 export type { handler_UpdateOrderStatusRequest } from './models/handler_UpdateOrderStatusRequest';
 export type { handler_UpdatePlanRequest } from './models/handler_UpdatePlanRequest';

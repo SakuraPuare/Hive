@@ -1037,6 +1037,11 @@ definitions:
       status:
         type: string
     type: object
+  handler.UpdateGroupRequest:
+    properties:
+      name:
+        type: string
+    type: object
   handler.UpdateLineRequest:
     properties:
       display_order:
@@ -4104,6 +4109,45 @@ paths:
           schema:
             $ref: '#/definitions/handler.ErrorResponse'
       summary: 删除订阅组
+      tags:
+      - admin
+    patch:
+      consumes:
+      - application/json
+      description: 修改指定订阅组的名称
+      operationId: AdminUpdateSubscriptionGroup
+      parameters:
+      - description: 订阅组 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 要更新的字段
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/handler.UpdateGroupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.SubscriptionGroup'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: 更新订阅组
       tags:
       - admin
   /admin/subscription-groups/{id}/nodes:

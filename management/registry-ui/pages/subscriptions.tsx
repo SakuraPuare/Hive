@@ -120,6 +120,8 @@ export default function Subscriptions() {
 
   const createNameId = useId();
   const createErrorId = useId();
+  const renameNameId = useId();
+  const renameErrorId = useId();
   const editSearchId = useId();
   const groupFormatId = useId();
   const groupFormatHintId = useId();
@@ -393,6 +395,38 @@ export default function Subscriptions() {
       setCreateError(getErrorMessage(e, t('groupCreateFailed')));
     } finally {
       setCreating(false);
+    }
+  }
+
+  const [renameTarget, setRenameTarget] = useState<model_SubscriptionGroup | null>(null);
+  const [renameName, setRenameName] = useState('');
+  const [renaming, setRenaming] = useState(false);
+  const [renameError, setRenameError] = useState('');
+
+  function openRename(group: model_SubscriptionGroup) {
+    setRenameTarget(group);
+    setRenameName(group.name ?? '');
+    setRenameError('');
+  }
+
+  async function handleRename() {
+    if (!renameTarget?.id || !renameName.trim()) return;
+    setRenaming(true);
+    setRenameError('');
+    try {
+      await sessionApi(
+        AdminService.adminUpdateSubscriptionGroup({
+          id: renameTarget.id,
+          requestBody: { name: renameName.trim() },
+        }),
+      );
+      setRenameTarget(null);
+      toast.success(t('groupRenamed'));
+      loadGroups();
+    } catch (e: unknown) {
+      setRenameError(getErrorMessage(e, t('groupRenameFailed')));
+    } finally {
+      setRenaming(false);
     }
   }
 
@@ -1012,6 +1046,14 @@ export default function Subscriptions() {
                               variant="outline"
                               size="sm"
                               className="state-layer h-7 rounded-lg px-2.5 text-xs font-500 border focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-1"
+                              onClick={() => openRename(g)}
+                            >
+                              {t('renameGroup')}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="state-layer h-7 rounded-lg px-2.5 text-xs font-500 border focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-1"
                               onClick={() => setResetTarget(g)}
                             >
                               {t('resetToken')}
@@ -1082,6 +1124,65 @@ export default function Subscriptions() {
               disabled={!newName.trim()}
             >
               {creating ? t('creating') : t('createGroup')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!renameTarget}
+        onOpenChange={(open) => {
+          if (!open && !renaming) {
+            setRenameTarget(null);
+            setRenameError('');
+          }
+        }}
+      >
+        <DialogContent
+          description={t('renameGroupDescription')}
+          className="rounded-2xl elevation-3 bg-md-surface-container-low border"
+        >
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-600">{t('renameGroup')}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor={renameNameId} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('groupName')}</Label>
+              <Input
+                id={renameNameId}
+                value={renameName}
+                onChange={(e) => setRenameName(e.target.value)}
+                placeholder={t('groupNamePlaceholder')}
+                onKeyDown={(e) => e.key === 'Enter' && handleRename()}
+                autoFocus
+                aria-required="true"
+                aria-invalid={renameError ? true : undefined}
+                aria-describedby={renameError ? renameErrorId : undefined}
+                className="rounded-lg border bg-md-surface-container-high focus-visible:ring-2 focus-visible:ring-md-primary"
+              />
+            </div>
+            {renameError && (
+              <div id={renameErrorId} role="alert" className="flex items-center gap-2 rounded-xl border border-md-error-container bg-md-error-container px-3 py-2">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-md-error shrink-0" />
+                <p className="text-sm text-md-on-error-container">{renameError}</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              className="state-layer rounded-lg px-4 text-sm font-500 border focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+              onClick={() => { setRenameTarget(null); setRenameError(''); }}
+            >
+              {tCommon('cancel')}
+            </Button>
+            <Button
+              loading={renaming}
+              className="state-layer ripple rounded-lg px-4 text-sm font-500 bg-md-primary text-md-on-primary elevation-1 focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+              onClick={handleRename}
+              disabled={!renameName.trim()}
+            >
+              {renaming ? tCommon('saving') : t('renameGroup')}
             </Button>
           </DialogFooter>
         </DialogContent>

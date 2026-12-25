@@ -57,6 +57,7 @@ import type { handler_TicketListResponse } from '../models/handler_TicketListRes
 import type { handler_TicketReplyRequest } from '../models/handler_TicketReplyRequest';
 import type { handler_TrafficSummaryResponse } from '../models/handler_TrafficSummaryResponse';
 import type { handler_UpdateCustomerRequest } from '../models/handler_UpdateCustomerRequest';
+import type { handler_UpdateGroupRequest } from '../models/handler_UpdateGroupRequest';
 import type { handler_UpdateLineRequest } from '../models/handler_UpdateLineRequest';
 import type { handler_UpdateOrderStatusRequest } from '../models/handler_UpdateOrderStatusRequest';
 import type { handler_UpdatePlanRequest } from '../models/handler_UpdatePlanRequest';
@@ -2051,6 +2052,40 @@ export class AdminService {
             path: {
                 'id': id,
             },
+            errors: {
+                400: `Bad Request`,
+                404: `Not Found`,
+                500: `Internal Server Error`,
+            },
+        });
+    }
+    /**
+     * 更新订阅组
+     * 修改指定订阅组的名称
+     * @returns model_SubscriptionGroup OK
+     * @throws ApiError
+     */
+    public static adminUpdateSubscriptionGroup({
+        id,
+        requestBody,
+    }: {
+        /**
+         * 订阅组 ID
+         */
+        id: number,
+        /**
+         * 要更新的字段
+         */
+        requestBody: handler_UpdateGroupRequest,
+    }): CancelablePromise<model_SubscriptionGroup> {
+        return __request(OpenAPI, {
+            method: 'PATCH',
+            url: '/admin/subscription-groups/{id}',
+            path: {
+                'id': id,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
             errors: {
                 400: `Bad Request`,
                 404: `Not Found`,
