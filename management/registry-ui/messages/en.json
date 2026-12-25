@@ -440,7 +440,7 @@
     "linkCopyFailed": "Failed to copy link",
     "groupNodesLoadFailed": "Failed to load node list",
     "relayNodes": "Relay Nodes",
-    "relayNodesDesc": "Admin-only; never included in customer, line or group subscriptions.",
+    "relayNodesDesc": "Admin-only; can be added to subscription groups (used by group exports and gateway binding), but never included in customer subscriptions.",
     "relaySubscription": "Relay Subscription Links",
     "relaySubHint": "Import into a proxy client to use enabled relay nodes; reset if a link leaks.",
     "relayLinkLoadFailed": "Failed to load relay subscription link",

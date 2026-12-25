@@ -12,6 +12,8 @@ const mockCreateRelayNode = vi.fn();
 const mockUpdateRelayNode = vi.fn();
 const mockDeleteRelayNode = vi.fn();
 const mockResetRelayToken = vi.fn();
+const mockGetGroupNodes = vi.fn();
+const mockSetGroupNodes = vi.fn();
 
 vi.mock('@/src/generated/client', () => ({
   SubscriptionService: {
@@ -22,8 +24,8 @@ vi.mock('@/src/generated/client', () => ({
     adminListSubscriptionGroups: () => mockListGroups(),
     adminCreateSubscriptionGroup: vi.fn(),
     adminDeleteSubscriptionGroup: vi.fn(),
-    adminSetSubscriptionGroupNodes: vi.fn(),
-    adminGetSubscriptionGroupNodes: vi.fn(),
+    adminSetSubscriptionGroupNodes: (args: unknown) => mockSetGroupNodes(args),
+    adminGetSubscriptionGroupNodes: (args: unknown) => mockGetGroupNodes(args),
     adminResetSubscriptionGroupToken: vi.fn(),
     nodesList: () => mockNodesList(),
     adminListRelayNodes: () => mockListRelayNodes(),
@@ -80,6 +82,8 @@ describe('Subscriptions page', () => {
     mockGetRelayToken.mockResolvedValue({ token: 'r'.repeat(64) });
     mockCreateRelayNode.mockResolvedValue({ id: 1 });
     mockResetRelayToken.mockResolvedValue({ token: 'n'.repeat(64) });
+    mockGetGroupNodes.mockResolvedValue([]);
+    mockSetGroupNodes.mockResolvedValue(undefined);
   });
 
   it('renders subscription groups after loading', async () => {
@@ -310,6 +314,101 @@ describe('Subscriptions page', () => {
           path: '/ray?ed=2560',
           enabled: true,
         },
+      });
+    });
+  });
+
+  describe('group editor relay nodes', () => {
+    const relay = {
+      id: 7,
+      name: '【🇧🇷西】中转 A',
+      uuid: 'c5299c89-5f26-44de-8fe4-def079aeabd1',
+      server: '67.230.190.197',
+      port: 24080,
+      sni: 'hive-db988a.548126.xyz',
+      host: 'hive-db988a.548126.xyz',
+      path: '/ray?ed=2560',
+      enabled: true,
+    };
+    const relayOff = {
+      ...relay,
+      id: 8,
+      name: '日本备用中转',
+      server: '203.0.113.9',
+      port: 443,
+      enabled: false,
+    };
+
+    async function openEditor() {
+      mockNodesList.mockResolvedValue([
+        { mac: 'aabbccddeeff', hostname: 'node-1' },
+        { mac: '112233445566', hostname: 'node-2' },
+      ]);
+      mockListRelayNodes.mockResolvedValue([relay, relayOff]);
+      mockGetGroupNodes.mockResolvedValue(['aabbccddeeff', 'relay:7']);
+      const user = userEvent.setup();
+      render(<Subscriptions />);
+      const row = (await screen.findByText('基础组')).closest('tr')!;
+      await user.click(within(row).getByRole('button', { name: 'subscriptions.editGroupNodes' }));
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => {
+        expect(within(dialog).getByText('node-1')).toBeInTheDocument();
+        expect(within(dialog).getByText('【🇧🇷西】中转 A')).toBeInTheDocument();
+      });
+      return { user, dialog };
+    }
+
+    it('lists relay nodes and honors existing relay membership', async () => {
+      const { dialog } = await openEditor();
+
+      const relayLabel = within(dialog).getByText('【🇧🇷西】中转 A').closest('label')!;
+      expect(within(relayLabel).getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+      expect(within(relayLabel).getByText('subscriptions.relayNodes')).toBeInTheDocument();
+      expect(within(relayLabel).getByText(/67\.230\.190\.197:24080/)).toBeInTheDocument();
+
+      const offLabel = within(dialog).getByText('日本备用中转').closest('label')!;
+      expect(within(offLabel).getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+      expect(within(offLabel).getByText(/nodes\.filterDisabled/)).toBeInTheDocument();
+
+      const nodeLabel = within(dialog).getByText('node-1').closest('label')!;
+      expect(within(nodeLabel).getByRole('checkbox')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('toggles relay membership and saves MACs alongside relay tokens', async () => {
+      const { user, dialog } = await openEditor();
+
+      // Uncheck the pre-selected relay, check the disabled alternate, and add node-2.
+      await user.click(within(within(dialog).getByText('【🇧🇷西】中转 A').closest('label')!).getByRole('checkbox'));
+      await user.click(within(within(dialog).getByText('日本备用中转').closest('label')!).getByRole('checkbox'));
+      await user.click(within(within(dialog).getByText('node-2').closest('label')!).getByRole('checkbox'));
+
+      await user.click(within(dialog).getByRole('button', { name: 'common.save' }));
+
+      await waitFor(() => {
+        expect(mockSetGroupNodes).toHaveBeenCalledWith({
+          id: 1,
+          requestBody: { nodes: ['aabbccddeeff', 'relay:8', '112233445566'] },
+        });
+      });
+    });
+
+    it('filters relay nodes by name and server', async () => {
+      const { user, dialog } = await openEditor();
+
+      const search = within(dialog).getByPlaceholderText('subscriptions.searchNodes');
+
+      await user.type(search, '203.0.113.9');
+      await waitFor(() => {
+        expect(within(dialog).getByText('日本备用中转')).toBeInTheDocument();
+        expect(within(dialog).queryByText('【🇧🇷西】中转 A')).not.toBeInTheDocument();
+        expect(within(dialog).queryByText('node-1')).not.toBeInTheDocument();
+      });
+
+      await user.clear(search);
+      await user.type(search, '中转 a');
+      await waitFor(() => {
+        expect(within(dialog).getByText('【🇧🇷西】中转 A')).toBeInTheDocument();
+        expect(within(dialog).queryByText('日本备用中转')).not.toBeInTheDocument();
       });
     });
   });

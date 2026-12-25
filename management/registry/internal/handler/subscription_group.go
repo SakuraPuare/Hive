@@ -29,6 +29,10 @@ type ResetTokenResponse struct {
 	Token string `json:"token"`
 }
 
+// relayTokenPrefix marks a subscription_group_relays membership entry inside
+// the existing []string node list of the admin group nodes endpoints.
+const relayTokenPrefix = "relay:"
+
 // clashRenderOptions assembles the render options shared by every client-facing
 // subscription config: the Xray WS path, the optional per-subscription UUID, and
 // the optional Cloudflare 优选 dial host.
@@ -51,7 +55,7 @@ func (h *Handler) clashRenderOptions(overrideUUID string) clashOptions {
 // @Router       /admin/subscription-groups [get]
 func (h *Handler) HandleListGroups(w http.ResponseWriter, r *http.Request) {
 	groups := make([]model.SubscriptionGroup, 0)
-	if err := h.DB.Raw("SELECT g.id, g.name, g.token, COUNT(gn.node_mac) AS node_count, g.created_at, g.updated_at FROM subscription_groups g LEFT JOIN subscription_group_nodes gn ON gn.group_id = g.id GROUP BY g.id ORDER BY g.id").Scan(&groups).Error; err != nil {
+	if err := h.DB.Raw("SELECT g.id, g.name, g.token, (SELECT COUNT(*) FROM subscription_group_nodes gn WHERE gn.group_id = g.id) + (SELECT COUNT(*) FROM subscription_group_relays gr WHERE gr.group_id = g.id) AS node_count, g.created_at, g.updated_at FROM subscription_groups g ORDER BY g.id").Scan(&groups).Error; err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
@@ -140,7 +144,12 @@ func (h *Handler) HandleDeleteGroup(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusNotFound, "group not found")
 		return
 	}
-	if err := h.DB.Exec("DELETE FROM subscription_groups WHERE id=?", id).Error; err != nil {
+	if err := h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("group_id=?", id).Delete(&model.SubscriptionGroupRelay{}).Error; err != nil {
+			return err
+		}
+		return tx.Exec("DELETE FROM subscription_groups WHERE id=?", id).Error
+	}); err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
@@ -175,10 +184,17 @@ func (h *Handler) HandleGetGroupNodes(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
-	if macs == nil {
-		macs = make([]string, 0)
+	var relayIDs []uint
+	if err := h.DB.Model(&model.SubscriptionGroupRelay{}).Where("group_id=?", id).Order("relay_id").Pluck("relay_id", &relayIDs).Error; err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+		return
 	}
-	h.jsonOK(w, macs)
+	out := make([]string, 0, len(macs)+len(relayIDs))
+	out = append(out, macs...)
+	for _, rid := range relayIDs {
+		out = append(out, relayTokenPrefix+strconv.FormatUint(uint64(rid), 10))
+	}
+	h.jsonOK(w, out)
 }
 
 // HandleSetGroupNodes handles PUT /admin/subscription-groups/{id}/nodes
@@ -216,16 +232,57 @@ func (h *Handler) HandleSetGroupNodes(w http.ResponseWriter, r *http.Request) {
 		req.Nodes = []string{}
 	}
 
+	macs := make([]string, 0, len(req.Nodes))
+	relayIDs := make([]uint, 0)
+	seenRelay := make(map[uint]bool)
+	for _, entry := range req.Nodes {
+		if !strings.HasPrefix(entry, relayTokenPrefix) {
+			macs = append(macs, entry)
+			continue
+		}
+		raw := strings.TrimPrefix(entry, relayTokenPrefix)
+		n, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil || n == 0 {
+			h.jsonErr(w, http.StatusBadRequest, "invalid relay id")
+			return
+		}
+		rid := uint(n)
+		if !seenRelay[rid] {
+			seenRelay[rid] = true
+			relayIDs = append(relayIDs, rid)
+		}
+	}
+	if len(relayIDs) > 0 {
+		var existing int64
+		if err := h.DB.Table("relay_nodes").Where("id IN ?", relayIDs).Count(&existing).Error; err != nil {
+			h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
+			return
+		}
+		if existing != int64(len(relayIDs)) {
+			h.jsonErr(w, http.StatusBadRequest, "unknown relay node")
+			return
+		}
+	}
+
 	if err := h.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("group_id=?", id).Delete(&model.SubscriptionGroupNode{}).Error; err != nil {
 			return err
 		}
-		for _, mac := range req.Nodes {
-			tx.Exec("INSERT IGNORE INTO subscription_group_nodes (group_id, node_mac) VALUES (?, ?)", id, mac)
+		if err := tx.Where("group_id=?", id).Delete(&model.SubscriptionGroupRelay{}).Error; err != nil {
+			return err
+		}
+		for _, mac := range macs {
+			if err := tx.Exec("INSERT IGNORE INTO subscription_group_nodes (group_id, node_mac) VALUES (?, ?)", id, mac).Error; err != nil {
+				return err
+			}
+		}
+		for _, rid := range relayIDs {
+			if err := tx.Exec("INSERT IGNORE INTO subscription_group_relays (group_id, relay_id) VALUES (?, ?)", id, rid).Error; err != nil {
+				return err
+			}
 		}
 		now := time.Now().UTC().Format(model.TimeLayout)
-		tx.Exec("UPDATE subscription_groups SET updated_at=? WHERE id=?", now, id)
-		return nil
+		return tx.Exec("UPDATE subscription_groups SET updated_at=? WHERE id=?", now, id).Error
 	}); err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
@@ -343,11 +400,36 @@ func (h *Handler) HandlePublicGroupSubscription(w http.ResponseWriter, r *http.R
 		h.serveScopedSubscription(w, r, nodes, vless)
 		return
 	}
-	if vless {
-		h.serveGroupOperatorVless(w, r, nodes)
-	} else {
-		h.serveGroupOperatorClash(w, r, sg.Name, nodes)
+	relays, err := h.queryEnabledRelaysByGroupID(sg.ID)
+	if err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
 	}
+	if vless {
+		h.serveGroupOperatorVless(w, r, nodes, relays)
+	} else {
+		h.serveGroupOperatorClash(w, r, sg.Name, nodes, relays)
+	}
+}
+
+// queryEnabledRelaysByGroupID returns the enabled admin-only relay nodes bound
+// to a subscription group, ordered by relay id.
+func (h *Handler) queryEnabledRelaysByGroupID(groupID uint) ([]model.RelayNode, error) {
+	var all []model.RelayNode
+	if err := h.DB.Raw(
+		"SELECT r.id, r.name, r.uuid, r.server, r.port, r.sni, r.host, r.path, r.enabled, r.created_at, r.updated_at "+
+			"FROM relay_nodes r JOIN subscription_group_relays gr ON gr.relay_id = r.id "+
+			"WHERE gr.group_id = ? ORDER BY r.id", groupID,
+	).Scan(&all).Error; err != nil {
+		return nil, err
+	}
+	relays := make([]model.RelayNode, 0, len(all))
+	for _, r := range all {
+		if r.Enabled {
+			relays = append(relays, r)
+		}
+	}
+	return relays, nil
 }
 
 // groupByExportCredential resolves a group-scoped operator credential (as
@@ -355,9 +437,9 @@ func (h *Handler) HandlePublicGroupSubscription(w http.ResponseWriter, r *http.R
 // call this; customer subscriptions and the master/legacy secrets never match.
 // found=false means no group has this credential (404); err is a database
 // failure (500) and must not masquerade as an unknown link.
-func (h *Handler) groupByExportCredential(credential string) (name string, nodes []model.Node, found bool, err error) {
+func (h *Handler) groupByExportCredential(credential string) (name string, nodes []model.Node, relays []model.RelayNode, found bool, err error) {
 	if credential == "" {
-		return "", nil, false, nil
+		return "", nil, nil, false, nil
 	}
 	var groups []struct {
 		ID    uint
@@ -365,7 +447,7 @@ func (h *Handler) groupByExportCredential(credential string) (name string, nodes
 		Name  string
 	}
 	if err := h.DB.Raw("SELECT id, token, name FROM subscription_groups").Scan(&groups).Error; err != nil {
-		return "", nil, false, err
+		return "", nil, nil, false, err
 	}
 	for _, g := range groups {
 		if len(g.Token) != 64 || subtle.ConstantTimeCompare([]byte(credential), []byte(g.Token)) != 1 {
@@ -373,33 +455,48 @@ func (h *Handler) groupByExportCredential(credential string) (name string, nodes
 		}
 		var macs []string
 		if err := h.DB.Model(&model.SubscriptionGroupNode{}).Where("group_id=?", g.ID).Pluck("node_mac", &macs).Error; err != nil {
-			return "", nil, false, err
+			return "", nil, nil, false, err
 		}
 		nodes, err := h.queryNodesByMACs(macs)
 		if err != nil {
-			return "", nil, false, err
+			return "", nil, nil, false, err
 		}
 		if nodes == nil {
 			nodes = []model.Node{}
 		}
-		return g.Name, nodes, true, nil
+		relays, err := h.queryEnabledRelaysByGroupID(g.ID)
+		if err != nil {
+			return "", nil, nil, false, err
+		}
+		return g.Name, nodes, relays, true, nil
 	}
-	return "", nil, false, nil
+	return "", nil, nil, false, nil
 }
 
 // serveGroupOperatorVless is the VLESS counterpart of serveGroupOperatorClash:
 // same node UUIDs, same no-quota trust boundary.
-func (h *Handler) serveGroupOperatorVless(w http.ResponseWriter, r *http.Request, nodes []model.Node) {
+func (h *Handler) serveGroupOperatorVless(w http.ResponseWriter, r *http.Request, nodes []model.Node, relays []model.RelayNode) {
 	direction, ok := normalizeDirection(r.URL.Query().Get("direction"))
 	if !ok {
 		h.jsonErr(w, http.StatusBadRequest, "direction must be overseas or domestic")
 		return
 	}
 	nodes = filterNodesByDirection(nodes, direction)
-	links := make([]string, 0, len(nodes))
+	links := make([]string, 0, len(nodes)+len(relays))
 	for _, n := range nodes {
 		if link := vlessLink(n, n.XrayUUID, h.Config.XrayPath, h.Config.CFPreferredHost); link != "" {
 			links = append(links, link)
+		}
+	}
+	// Relays are overseas-style endpoints: never emit them for domestic exports.
+	if direction == DirectionOverseas {
+		for _, relay := range relays {
+			if !relay.Enabled {
+				continue
+			}
+			if link := relayVlessLink(relay); link != "" {
+				links = append(links, link)
+			}
 		}
 	}
 	if len(links) == 0 && direction == DirectionDomestic {
@@ -418,13 +515,16 @@ func (h *Handler) serveGroupOperatorVless(w http.ResponseWriter, r *http.Request
 // Same trust boundary as serveAllNodesClash: the caller proved possession of an
 // automation credential, so nodes are rendered with their public node UUIDs and
 // the customer quota is not consulted.
-func (h *Handler) serveGroupOperatorClash(w http.ResponseWriter, r *http.Request, name string, nodes []model.Node) {
+func (h *Handler) serveGroupOperatorClash(w http.ResponseWriter, r *http.Request, name string, nodes []model.Node, relays []model.RelayNode) {
 	direction, ok := normalizeDirection(r.URL.Query().Get("direction"))
 	if !ok {
 		h.jsonErr(w, http.StatusBadRequest, "direction must be overseas or domestic")
 		return
 	}
 	nodes = filterNodesByDirection(nodes, direction)
+	if direction != DirectionOverseas {
+		relays = nil
+	}
 	name = strings.NewReplacer("\r", " ", "\n", " ").Replace(name)
 
 	title := "Hive nodes · " + name
@@ -439,5 +539,5 @@ func (h *Handler) serveGroupOperatorClash(w http.ResponseWriter, r *http.Request
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
-	fmt.Fprint(w, buildFullClashYAML(title, nodes, opts))
+	fmt.Fprint(w, buildFullClashYAMLWithRelays(title, nodes, relays, opts))
 }

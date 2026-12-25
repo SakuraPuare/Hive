@@ -45,13 +45,14 @@ var localDirectProcesses = []string{"curl", "xray", "cloudflared", "warp-svc", "
 type gatewayClashArgs struct {
 	Title         string
 	XrayPath      string
-	Secret        string       // external-controller API secret
-	DashboardPath string       // metacubexd static dir served via external-ui
-	SelfMAC       string       // requesting node's MAC; excluded from the upstream pool
-	Direction     string       // domestic / overseas / global / direct / blocked
-	UpstreamMode  string       // auto | manual
-	UpstreamMACs  []string     // manual-mode selection
-	AllNodes      []model.Node // every enabled exit node (candidate upstreams)
+	Secret        string            // external-controller API secret
+	DashboardPath string            // metacubexd static dir served via external-ui
+	SelfMAC       string            // requesting node's MAC; excluded from the upstream pool
+	Direction     string            // domestic / overseas / global / direct / blocked
+	UpstreamMode  string            // auto | manual
+	UpstreamMACs  []string          // manual-mode selection
+	AllNodes      []model.Node      // every enabled exit node (candidate upstreams)
+	Relays        []model.RelayNode // admin-group relay endpoints (overseas only)
 
 	// OverrideUUID, when non-empty, replaces every upstream proxy's UUID with the
 	// bound customer subscription's Xray identity (gateway egress is metered there).
@@ -79,6 +80,7 @@ func buildGatewayClashYAML(args gatewayClashArgs) string {
 		// 未授权的网关不允许携带任何上游凭证。handler 已把节点列表置空，这里再
 		// 兜底一次：即便调用方传了节点，也不能把订阅 UUID 写进配置。
 		args.AllNodes = nil
+		args.Relays = nil
 		args.UpstreamMACs = nil
 	}
 	manualSet := map[string]bool{}
@@ -109,15 +111,31 @@ func buildGatewayClashYAML(args gatewayClashArgs) string {
 		}
 		name := buildNodeName(n)
 		proxies = append(proxies, clashProxy{
-			Name:   yamlStr(name),
-			Server: dialHost(host, args.PreferredHost),
-			Host:   host,
-			UUID:   uuid,
+			Name:      yamlStr(name),
+			Server:    dialHost(host, args.PreferredHost),
+			Host:      host,
+			SNI:       host,
+			UUID:      uuid,
+			Port:      443,
+			Path:      "/" + args.XrayPath,
+			EarlyData: 2560,
 		})
 		// manual mode: only the selected MACs populate the 手动选择 group;
 		// auto mode: all candidates are eligible (url-test picks the fastest).
 		if args.UpstreamMode != "manual" || manualSet[strings.ToLower(n.MAC)] {
 			manualNames = append(manualNames, name)
+		}
+	}
+
+	// Relays are admin-only overseas endpoints: attach them only for an
+	// authorized gateway in auto mode. Manual selection is MAC-based and
+	// cannot reference a relay yet, so manual mode excludes relays entirely.
+	if args.UpstreamMode != "manual" && args.OverrideUUID != "" && args.Direction != "blocked" {
+		proxies = append(proxies, relayProxies(args.Relays)...)
+		for _, r := range args.Relays {
+			if relayProxyEligible(r) {
+				manualNames = append(manualNames, r.Name)
+			}
 		}
 	}
 

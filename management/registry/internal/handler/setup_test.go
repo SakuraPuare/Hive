@@ -123,7 +123,7 @@ func resetDB(t *testing.T) {
 		"orders", "promo_codes", "risk_events", "password_reset_codes", "customers",
 		"plan_lines", "plans",
 		"line_nodes", "lines",
-		"subscription_group_nodes", "subscription_groups",
+		"subscription_group_relays", "subscription_group_nodes", "subscription_groups",
 		"node_status_checks", "nodes",
 		"audit_logs",
 		"announcements",

@@ -233,6 +233,13 @@ type clashOptions struct {
 // node's own XrayUUID — used for per-subscription (per-customer) configs so
 // traffic is attributed to the subscription's Xray client identity.
 func buildFullClashYAML(title string, nodes []model.Node, opts clashOptions) string {
+	return buildFullClashYAMLWithRelays(title, nodes, nil, opts)
+}
+
+// buildFullClashYAMLWithRelays is buildFullClashYAML plus admin-group relay
+// proxies. Relays are overseas-style endpoints and are only appended to
+// overseas exports, never to domestic ones.
+func buildFullClashYAMLWithRelays(title string, nodes []model.Node, relays []model.RelayNode, opts clashOptions) string {
 	direction := opts.Direction
 	if direction != DirectionDomestic {
 		direction = DirectionOverseas
@@ -258,6 +265,9 @@ func buildFullClashYAML(title string, nodes []model.Node, opts clashOptions) str
 			Path:      "/" + opts.XrayPath,
 			EarlyData: 2560,
 		})
+	}
+	if direction == DirectionOverseas {
+		proxies = append(proxies, relayProxies(relays)...)
 	}
 
 	return renderClashYAML(title, direction, opts.XrayPath, proxies)

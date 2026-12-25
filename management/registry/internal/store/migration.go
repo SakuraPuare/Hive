@@ -822,6 +822,18 @@ ALTER TABLE nodes DROP COLUMN bound_admin_subscription_id;
 DROP TABLE IF EXISTS admin_subscriptions;
 `,
 	},
+	{
+		version: 45,
+		desc:    "subscription groups: admin-only relay node membership",
+		up: `
+CREATE TABLE IF NOT EXISTS subscription_group_relays (
+    group_id INT UNSIGNED NOT NULL,
+    relay_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (group_id, relay_id),
+    KEY idx_group_relays_relay (relay_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='订阅组中转节点';
+`,
+	},
 }
 
 // RunMigrations runs all pending migrations in order.

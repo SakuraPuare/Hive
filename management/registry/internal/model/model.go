@@ -319,6 +319,13 @@ type SubscriptionGroupNode struct {
 
 func (SubscriptionGroupNode) TableName() string { return "subscription_group_nodes" }
 
+type SubscriptionGroupRelay struct {
+	GroupID uint `gorm:"primaryKey;column:group_id"`
+	RelayID uint `gorm:"primaryKey;column:relay_id"`
+}
+
+func (SubscriptionGroupRelay) TableName() string { return "subscription_group_relays" }
+
 type Permission struct {
 	ID          uint   `json:"id" gorm:"primaryKey;autoIncrement"`
 	Slug        string `json:"slug"`

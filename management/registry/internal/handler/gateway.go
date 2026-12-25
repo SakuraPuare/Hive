@@ -115,6 +115,7 @@ func (h *Handler) HandleNodeClashConfig(w http.ResponseWriter, r *http.Request) 
 	overrideUUID := ""
 	blocked := true
 	lease := subscriptionLeaseSeconds
+	var relays []model.RelayNode
 	if self.BoundAdminGroupID != nil && *self.BoundAdminGroupID != 0 {
 		// Admin subscriptions are subscription groups: unmetered, no expiry/quota,
 		// and the upstream pool is limited to the group's member nodes. Member
@@ -146,7 +147,15 @@ func (h *Handler) HandleNodeClashConfig(w http.ResponseWriter, r *http.Request) 
 					}
 				}
 				all = filtered
-				if len(all) == 0 {
+				if upstreamDirection == DirectionOverseas {
+					groupRelays, err := h.queryEnabledRelaysByGroupID(*self.BoundAdminGroupID)
+					if err != nil {
+						blocked = true
+					} else {
+						relays = groupRelays
+					}
+				}
+				if len(all) == 0 && len(relays) == 0 {
 					blocked = true
 				}
 			}
@@ -203,6 +212,7 @@ func (h *Handler) HandleNodeClashConfig(w http.ResponseWriter, r *http.Request) 
 
 	if blocked {
 		all = nil
+		relays = nil
 		direction = "blocked"
 	}
 	legacyUUIDs := make(map[string]string)
@@ -221,6 +231,7 @@ func (h *Handler) HandleNodeClashConfig(w http.ResponseWriter, r *http.Request) 
 		UpstreamMode:  upstreamMode,
 		UpstreamMACs:  upstreamMACs,
 		AllNodes:      all,
+		Relays:        relays,
 		OverrideUUID:  overrideUUID,
 		LegacyUUIDs:   legacyUUIDs,
 		PreferredHost: h.Config.CFPreferredHost,

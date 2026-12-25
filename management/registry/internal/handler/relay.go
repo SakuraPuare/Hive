@@ -13,6 +13,8 @@ import (
 
 	"hive/registry/internal/middleware"
 	"hive/registry/internal/model"
+
+	"gorm.io/gorm"
 )
 
 // RelayNodeInput is the create/update payload for admin-only relay nodes.
@@ -252,10 +254,14 @@ func relayClashPath(raw string) (string, int) {
 	return yamlStr(raw), early
 }
 
+func relayProxyEligible(r model.RelayNode) bool {
+	return r.Enabled && r.Server != "" && r.UUID != ""
+}
+
 func relayProxies(relays []model.RelayNode) []clashProxy {
 	proxies := make([]clashProxy, 0, len(relays))
 	for _, r := range relays {
-		if !r.Enabled || r.Server == "" || r.UUID == "" {
+		if !relayProxyEligible(r) {
 			continue
 		}
 		port := r.Port
@@ -419,12 +425,22 @@ func (h *Handler) HandleDeleteRelayNode(w http.ResponseWriter, r *http.Request) 
 		h.jsonErr(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	res := h.DB.Exec("DELETE FROM relay_nodes WHERE id=?", id)
-	if res.Error != nil {
-		h.jsonErr(w, http.StatusInternalServerError, "db: "+res.Error.Error())
+	var rowsAffected int64
+	if err := h.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("DELETE FROM subscription_group_relays WHERE relay_id=?", id).Error; err != nil {
+			return err
+		}
+		res := tx.Exec("DELETE FROM relay_nodes WHERE id=?", id)
+		if res.Error != nil {
+			return res.Error
+		}
+		rowsAffected = res.RowsAffected
+		return nil
+	}); err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
-	if res.RowsAffected == 0 {
+	if rowsAffected == 0 {
 		h.jsonErr(w, http.StatusNotFound, "relay node not found")
 		return
 	}

@@ -86,17 +86,17 @@ proxies:
   - name: {{ .Name }}
     type: vless
     server: {{ .Server }}
-    port: 443
+    port: {{ .Port }}
     uuid: {{ .UUID }}
     network: ws
     tls: true
     udp: true
-    servername: {{ .Host }}
+    servername: {{ .SNI }}
     ws-opts:
-      path: /{{ $.XrayPath }}
+      path: {{ .Path }}
       headers:
         Host: {{ .Host }}
-      max-early-data: 2560
+      max-early-data: {{ .EarlyData }}
       early-data-header-name: Sec-WebSocket-Protocol
 {{ end }}
 proxy-groups:

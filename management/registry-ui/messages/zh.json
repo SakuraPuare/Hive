@@ -440,7 +440,7 @@
     "linkCopyFailed": "链接复制失败",
     "groupNodesLoadFailed": "节点列表加载失败",
     "relayNodes": "中转节点",
-    "relayNodesDesc": "仅管理员可见，不会出现在客户、线路或分组订阅中。",
+    "relayNodesDesc": "仅管理员可见，可加入订阅分组（供分组导出与网关绑定使用），但不会出现在客户订阅中。",
     "relaySubscription": "中转订阅链接",
     "relaySubHint": "导入代理客户端即可使用启用中的中转节点；链接泄露时重置。",
     "relayLinkLoadFailed": "中转订阅链接加载失败",

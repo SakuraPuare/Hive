@@ -433,7 +433,8 @@ export default function Subscriptions() {
 
   const [editGroup, setEditGroup] = useState<model_SubscriptionGroup | null>(null);
   const [allNodes, setAllNodes] = useState<model_Node[]>([]);
-  const [selectedMacs, setSelectedMacs] = useState<Set<string>>(new Set());
+  const [allRelays, setAllRelays] = useState<model_RelayNode[]>([]);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [nodeSearch, setNodeSearch] = useState('');
   const [savingNodes, setSavingNodes] = useState(false);
   const [saveNodesError, setSaveNodesError] = useState('');
@@ -445,16 +446,19 @@ export default function Subscriptions() {
     setSaveNodesError('');
     setNodeSearch('');
     setAllNodes([]);
-    setSelectedMacs(new Set());
+    setAllRelays([]);
+    setSelectedKeys(new Set());
     setNodesLoading(true);
     setNodesLoadError('');
     try {
-      const [nodes, macs] = await Promise.all([
+      const [nodes, members, relays] = await Promise.all([
         sessionApi(AdminService.nodesList({})),
         sessionApi(AdminService.adminGetSubscriptionGroupNodes({ id: group.id! })),
+        sessionApi(AdminService.adminListRelayNodes()),
       ]);
       setAllNodes(nodes);
-      setSelectedMacs(new Set(macs));
+      setAllRelays(relays ?? []);
+      setSelectedKeys(new Set(members));
     } catch (e: unknown) {
       setNodesLoadError(getErrorMessage(e, t('groupNodesLoadFailed')));
     } finally {
@@ -462,11 +466,11 @@ export default function Subscriptions() {
     }
   }
 
-  function toggleMac(mac: string) {
-    setSelectedMacs((prev) => {
+  function toggleKey(key: string) {
+    setSelectedKeys((prev) => {
       const next = new Set(prev);
-      if (next.has(mac)) next.delete(mac);
-      else next.add(mac);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   }
@@ -479,7 +483,7 @@ export default function Subscriptions() {
       await sessionApi(
         AdminService.adminSetSubscriptionGroupNodes({
           id: editGroup.id!,
-          requestBody: { nodes: Array.from(selectedMacs) },
+          requestBody: { nodes: Array.from(selectedKeys) },
         }),
       );
       setEditGroup(null);
@@ -499,6 +503,13 @@ export default function Subscriptions() {
       (n.hostname ?? '').toLowerCase().includes(q) ||
       nodeLocation(n, locale).toLowerCase().includes(q) ||
       (n.mac ?? '').toLowerCase().includes(q)
+    );
+  });
+  const filteredRelays = allRelays.filter((r) => {
+    const q = deferredNodeSearch.toLowerCase();
+    return (
+      (r.name ?? '').toLowerCase().includes(q) ||
+      (r.server ?? '').toLowerCase().includes(q)
     );
   });
 
@@ -1128,36 +1139,70 @@ export default function Subscriptions() {
                     {tCommon('retry')}
                   </Button>
                 </div>
-              ) : filteredNodes.length === 0 ? (
+              ) : filteredNodes.length === 0 && filteredRelays.length === 0 ? (
                 <p className="text-sm text-muted-foreground px-2 py-3 text-center">{tNodes('noMatchingNodes')}</p>
               ) : (
-                filteredNodes.map((n, i) => {
-                  const mac = n.mac ?? '';
-                  const checked = selectedMacs.has(mac);
-                  const cbId = `node-cb-${mac.replace(/[^a-zA-Z0-9]/g, '-')}`;
-                  return (
-                    <label
-                      key={mac}
-                      htmlFor={cbId}
-                      className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover-state animate-slide-up"
-                      style={{ animationDelay: `${i * 20}ms` }}
-                    >
-                      <Checkbox
-                        id={cbId}
-                        checked={checked}
-                        onCheckedChange={() => toggleMac(mac)}
-                      />
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-sm font-500 text-foreground truncate">
-                          {n.hostname}
-                        </span>
-                        {nodeLocation(n, locale) && (
-                          <span className="text-xs text-muted-foreground">{nodeLocation(n, locale)}</span>
-                        )}
-                      </div>
-                    </label>
-                  );
-                })
+                <>
+                  {filteredNodes.map((n, i) => {
+                    const mac = n.mac ?? '';
+                    const checked = selectedKeys.has(mac);
+                    const cbId = `node-cb-${mac.replace(/[^a-zA-Z0-9]/g, '-')}`;
+                    return (
+                      <label
+                        key={mac}
+                        htmlFor={cbId}
+                        className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover-state animate-slide-up"
+                        style={{ animationDelay: `${i * 20}ms` }}
+                      >
+                        <Checkbox
+                          id={cbId}
+                          checked={checked}
+                          onCheckedChange={() => toggleKey(mac)}
+                        />
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-sm font-500 text-foreground truncate">
+                            {n.hostname}
+                          </span>
+                          {nodeLocation(n, locale) && (
+                            <span className="text-xs text-muted-foreground">{nodeLocation(n, locale)}</span>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                  {filteredRelays.map((r, i) => {
+                    const key = `relay:${r.id}`;
+                    const checked = selectedKeys.has(key);
+                    const cbId = `relay-cb-${r.id}`;
+                    return (
+                      <label
+                        key={key}
+                        htmlFor={cbId}
+                        className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover-state animate-slide-up"
+                        style={{ animationDelay: `${(filteredNodes.length + i) * 20}ms` }}
+                      >
+                        <Checkbox
+                          id={cbId}
+                          checked={checked}
+                          onCheckedChange={() => toggleKey(key)}
+                        />
+                        <div className="flex flex-col min-w-0 flex-1">
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span className="text-sm font-500 text-foreground truncate">
+                              {r.name}
+                            </span>
+                            <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-500 bg-md-tertiary-container text-md-on-tertiary-container">
+                              {t('relayNodes')}
+                            </span>
+                          </span>
+                          <span className="text-xs text-muted-foreground truncate">
+                            {r.server}:{r.port} · {r.enabled ? tNodes('filterEnabled') : tNodes('filterDisabled')}
+                          </span>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </>
               )}
             </div>
             {saveNodesError && (

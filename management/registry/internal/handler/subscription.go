@@ -25,7 +25,7 @@ import (
 // @Router       /subscription [get]
 func (h *Handler) HandleSubscriptionVless(w http.ResponseWriter, r *http.Request) {
 	if q := r.URL.Query().Get("token"); q != "" && !h.masterExportToken(q) {
-		_, nodes, found, err := h.groupByExportCredential(q)
+		_, nodes, relays, found, err := h.groupByExportCredential(q)
 		if err != nil {
 			h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 			return
@@ -34,7 +34,7 @@ func (h *Handler) HandleSubscriptionVless(w http.ResponseWriter, r *http.Request
 			http.NotFound(w, r)
 			return
 		}
-		h.serveGroupOperatorVless(w, r, nodes)
+		h.serveGroupOperatorVless(w, r, nodes, relays)
 		return
 	}
 	if middleware.IsAutomationRequest(r) {
@@ -57,7 +57,7 @@ func (h *Handler) HandleSubscriptionVless(w http.ResponseWriter, r *http.Request
 // @Router       /subscription/clash [get]
 func (h *Handler) HandleSubscriptionClash(w http.ResponseWriter, r *http.Request) {
 	if q := r.URL.Query().Get("token"); q != "" && !h.masterExportToken(q) {
-		name, nodes, found, err := h.groupByExportCredential(q)
+		name, nodes, relays, found, err := h.groupByExportCredential(q)
 		if err != nil {
 			h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 			return
@@ -66,7 +66,7 @@ func (h *Handler) HandleSubscriptionClash(w http.ResponseWriter, r *http.Request
 			http.NotFound(w, r)
 			return
 		}
-		h.serveGroupOperatorClash(w, r, name, nodes)
+		h.serveGroupOperatorClash(w, r, name, nodes, relays)
 		return
 	}
 	if middleware.IsAutomationRequest(r) {
