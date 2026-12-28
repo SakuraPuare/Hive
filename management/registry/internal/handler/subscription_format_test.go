@@ -81,7 +81,11 @@ func TestGroupSubscriptionFormatNegotiation(t *testing.T) {
 			if !strings.Contains(response.Header.Get("Content-Disposition"), wantExt) {
 				t.Fatalf("wrong format filename: %s", response.Header.Get("Content-Disposition"))
 			}
-			assertGroupSubscriptionNodes(t, readBody(response), tc.clash, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", []string{"allowed.example.com", "group-only.example.com"})
+			body := readBody(response)
+			assertGroupSubscriptionNodes(t, body, tc.clash, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", []string{"allowed.example.com", "group-only.example.com", "domestic.example.com"})
+			if tc.clash && (!strings.Contains(body, "name: 境内") || !strings.Contains(body, "name: 境外")) {
+				t.Fatalf("default clash export must carry both 境内 and 境外 groups:\n%s", body)
+			}
 		})
 	}
 
@@ -90,6 +94,19 @@ func TestGroupSubscriptionFormatNegotiation(t *testing.T) {
 			response := request("/s/"+groupToken+"?format="+format+"&direction=domestic", "")
 			assertStatus(t, response, http.StatusOK)
 			assertGroupSubscriptionNodes(t, readBody(response), format == "clash", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", []string{"domestic.example.com"})
+		})
+		t.Run("overseas "+format, func(t *testing.T) {
+			response := request("/s/"+groupToken+"?format="+format+"&direction=overseas", "")
+			assertStatus(t, response, http.StatusOK)
+			body := readBody(response)
+			assertGroupSubscriptionNodes(t, body, format == "clash", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", []string{"allowed.example.com", "group-only.example.com"})
+			if format == "clash" {
+				if strings.Contains(body, "domestic.example.com") {
+					t.Fatalf("explicit overseas export leaked domestic node:\n%s", body)
+				}
+			} else if decoded, err := base64.StdEncoding.DecodeString(body); err == nil && strings.Contains(string(decoded), "domestic.example.com") {
+				t.Fatalf("explicit overseas vless export leaked domestic node:\n%s", decoded)
+			}
 		})
 		t.Run("customer scope "+format, func(t *testing.T) {
 			response := request("/s/"+groupToken+"?subscription="+customerToken+"&format="+format, "Clash/1.18.0")
@@ -152,7 +169,7 @@ func TestGroupSubscriptionFormatNegotiation(t *testing.T) {
 		response.Body.Close()
 		response = request("/s/"+newToken, ua)
 		assertStatus(t, response, http.StatusOK)
-		assertGroupSubscriptionNodes(t, readBody(response), ua == "Clash/1.18.0", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", []string{"allowed.example.com", "group-only.example.com"})
+		assertGroupSubscriptionNodes(t, readBody(response), ua == "Clash/1.18.0", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", []string{"allowed.example.com", "group-only.example.com", "domestic.example.com"})
 	}
 }
 

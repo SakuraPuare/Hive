@@ -17,11 +17,14 @@ import (
 // @ID           SubscriptionVless
 // @Description  返回 base64 编码的 VLESS 订阅链接
 // @Description  管理导出可用 ?token=<ADMIN_API_SECRET|API_SECRET|分组 token>；分组 token 只导出该分组且不计客户额度。
+// @Description  管理导出省略 direction 时导出全部节点（境外与回国都有）；?direction=overseas/domestic 只导出对应方向。
 // @Tags         subscription
 // @Produce      plain
 // @Success      200 {string} string "VLESS subscription"
+// @Failure      400 {object} ErrorResponse
 // @Failure      500 {object} ErrorResponse
 // @Param        subscription query string true "客户订阅 Token（额度和有效期校验）"
+// @Param        direction query string false "出口方向；省略导出全部节点" Enums(overseas,domestic)
 // @Router       /subscription [get]
 func (h *Handler) HandleSubscriptionVless(w http.ResponseWriter, r *http.Request) {
 	if q := r.URL.Query().Get("token"); q != "" && !h.masterExportToken(q) {
@@ -49,11 +52,14 @@ func (h *Handler) HandleSubscriptionVless(w http.ResponseWriter, r *http.Request
 // @ID           SubscriptionClash
 // @Description  返回 Clash/Mihomo YAML 格式订阅配置
 // @Description  管理导出可用 ?token=<ADMIN_API_SECRET|API_SECRET|分组 token>；分组 token 只导出该分组且不计客户额度。
+// @Description  管理导出省略 direction 时导出全部节点（配置同时包含境内与境外分组）；?direction=overseas/domestic 只导出对应方向。
 // @Tags         subscription
 // @Produce      plain
 // @Success      200 {string} string "Clash subscription"
+// @Failure      400 {object} ErrorResponse
 // @Failure      500 {object} ErrorResponse
 // @Param        subscription query string true "客户订阅 Token（额度和有效期校验）"
+// @Param        direction query string false "出口方向；省略导出全部节点" Enums(overseas,domestic)
 // @Router       /subscription/clash [get]
 func (h *Handler) HandleSubscriptionClash(w http.ResponseWriter, r *http.Request) {
 	if q := r.URL.Query().Get("token"); q != "" && !h.masterExportToken(q) {
@@ -99,7 +105,7 @@ func (h *Handler) masterExportToken(token string) bool {
 // they are not a privilege escalation over the admin credential that fetched
 // them, and this path grants no access to customer traffic records.
 func (h *Handler) serveAllNodesClash(w http.ResponseWriter, r *http.Request) {
-	direction, ok := normalizeDirection(r.URL.Query().Get("direction"))
+	direction, filter, ok := normalizeExportDirection(r.URL.Query().Get("direction"))
 	if !ok {
 		h.jsonErr(w, http.StatusBadRequest, "direction must be overseas or domestic")
 		return
@@ -109,13 +115,18 @@ func (h *Handler) serveAllNodesClash(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
-	nodes = filterNodesByDirection(nodes, direction)
+	if filter {
+		nodes = filterNodesByDirection(nodes, direction)
+	}
 	title, filename := "Hive nodes", "hive-nodes.yaml"
 	if direction == DirectionDomestic {
 		title, filename = "Hive nodes · 回国", "hive-nodes-cn.yaml"
 	}
 	opts := h.clashRenderOptions("")
-	opts.Direction = direction
+	opts.Direction = DirectionOverseas
+	if direction == DirectionDomestic {
+		opts.Direction = DirectionDomestic
+	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	fmt.Fprint(w, buildFullClashYAML(title, nodes, opts))
@@ -124,7 +135,7 @@ func (h *Handler) serveAllNodesClash(w http.ResponseWriter, r *http.Request) {
 // serveAllNodesVless exports every node as a base64 VLESS subscription.
 // Same automation-only trust boundary as serveAllNodesClash.
 func (h *Handler) serveAllNodesVless(w http.ResponseWriter, r *http.Request) {
-	direction, ok := normalizeDirection(r.URL.Query().Get("direction"))
+	direction, filter, ok := normalizeExportDirection(r.URL.Query().Get("direction"))
 	if !ok {
 		h.jsonErr(w, http.StatusBadRequest, "direction must be overseas or domestic")
 		return
@@ -134,9 +145,12 @@ func (h *Handler) serveAllNodesVless(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
+	if filter {
+		nodes = filterNodesByDirection(nodes, direction)
+	}
 
 	links := make([]string, 0, len(nodes))
-	for _, n := range filterNodesByDirection(nodes, direction) {
+	for _, n := range nodes {
 		if link := vlessLink(n, n.XrayUUID, h.Config.XrayPath, h.Config.CFPreferredHost); link != "" {
 			links = append(links, link)
 		}

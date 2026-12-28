@@ -39,9 +39,9 @@
 | GET | /api/nodes/{mac} | 会话 `node:read` 或 `ADMIN_API_SECRET` | 单节点详情 |
 | PATCH | /api/nodes/{mac} | 会话 `node:write` 或 `ADMIN_API_SECRET` | 更新允许的管理员字段（见下文） |
 | DELETE | /api/nodes/{mac} | 会话 `node:delete` 或 `ADMIN_API_SECRET` | 删除节点行及其 `device_credentials` |
-| GET | /api/subscription | 自动化凭证，或会话 `subscription:read` 再加 `?subscription=` | Base64 VLESS；`?direction=domestic` 为回国，空或 `overseas` 为出海 |
-| GET | /api/subscription/clash | 同上 | Clash/Mihomo YAML；方向参数相同。这两条导出路由也接受旧 `API_SECRET` 和 `?token=` |
-| GET | /api/s/{token} | 路径中的分组 token；可选客户订阅 token | 单一分组订阅入口：`format=clash` 返回 YAML，`format=vless` 返回 Base64 VLESS 链接列表；未指定时 v2rayN/v2rayNG UA 返回 VLESS，其余（含浏览器、空 UA）默认 Clash。`?subscription=<客户Token>` 保持客户套餐/额度过滤；`?direction=domestic` 选择回国方向，与格式独立 |
+| GET | /api/subscription | 自动化凭证，或会话 `subscription:read` 再加 `?subscription=` | Base64 VLESS；自动化导出省略 `direction` 时导出全部节点，`?direction=overseas` / `domestic` 只导出该方向 |
+| GET | /api/subscription/clash | 同上 | Clash/Mihomo YAML；方向参数相同，省略 `direction` 时导出全部节点且配置同时包含境内/境外分组。这两条导出路由也接受旧 `API_SECRET` 和 `?token=` |
+| GET | /api/s/{token} | 路径中的分组 token；可选客户订阅 token | 单一分组订阅入口：`format=clash` 返回 YAML，`format=vless` 返回 Base64 VLESS 链接列表；未指定时 v2rayN/v2rayNG UA 返回 VLESS，其余（含浏览器、空 UA）默认 Clash。`?subscription=<客户Token>` 保持客户套餐/额度过滤（仍按方向拆分）；`?direction=overseas`/`domestic` 显式按方向过滤，省略则导出分组全部节点，与格式独立 |
 | GET/POST | /api/admin/relay-nodes | 会话 `subscription:read` / `subscription:write` | 列出/创建管理员专用中转节点（可传 `url` 直接解析 `vless://` 链接） |
 | PATCH/DELETE | /api/admin/relay-nodes/{id} | 会话 `subscription:write` | 更新/删除中转节点 |
 | GET | /api/admin/relay-subscription | 会话 `subscription:read` | 取得管理员中转订阅 token |
@@ -333,7 +333,7 @@ curl -4 -sf --max-time 15 -X POST "${NODE_REGISTRY_URL}/nodes/register" \
 
 - 自动化请求（`ADMIN_API_SECRET`，或这两条路由上的旧 `API_SECRET` / `?token=`）导出全部节点，UUID 用节点自己的 `xray_uuid`。
 - 会话请求必须再带 `?subscription=`，值为 64 位十六进制的客户订阅 token，否则 401。导出的是该订阅可见的节点，UUID 用订阅自己的身份。
-- `direction` 省略或 `overseas` 为出海；`domestic` 为回国；其它值 400。
+- 自动化导出省略 `direction` 时导出全部节点（配置同时含境内/境外分组）；显式 `direction=overseas` 只导出出海节点，`direction=domestic` 只导出回国节点；其它值 400。客户 `?subscription=` 订阅仍按方向拆成两份配置。
 
 ---
 

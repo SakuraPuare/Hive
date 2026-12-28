@@ -7,7 +7,7 @@
 - `GET /c/{token}`、`/c/{token}/vless`：出海订阅，只含 `overseas` 节点，CN 直连、其余走代理（默认行为，旧链接不变）；
 - `GET /c/{token}/domestic`、`/c/{token}/domestic/vless`：回国订阅，只含 `domestic` 节点，CN 走代理、其余直连。
 
-两类节点的落地方向和 CN 分流规则相反，混在一份配置里会把一半流量送错方向。线路/分组导出用 `?direction=domestic` 切换；客户门户分别展示两份链接，套餐在某方向没有可用节点时该方向置灰。网关上游也按方向互补过滤，见 [GATEWAY.md](GATEWAY.md)。
+两类节点的落地方向和 CN 分流规则相反，客户订阅因此必须拆成两份配置。线路/分组的管理员导出默认导出全部节点（模板同一份配置里就带「境内」和「境外」分组），需要单方向时显式传 `?direction=overseas` / `domestic`；客户门户分别展示两份链接，套餐在某方向没有可用节点时该方向置灰。网关上游也按方向互补过滤，见 [GATEWAY.md](GATEWAY.md)。
 
 ## 当前行为
 

@@ -82,7 +82,7 @@
 
 - 管理员全量：`GET /subscription`、`GET /subscription/clash`（`subscription:read`）。
 - 客户订阅：`GET /c/{token}`、`GET /c/{token}/vless` 是出海；`GET /c/{token}/domestic`、`GET /c/{token}/domestic/vless` 是回国。两份配置不能合成一份。
-- 线路：`GET /l/{token}`、`GET /l/{token}/vless`。分组：`GET /s/{token}`。查询参数 `subscription` 必须是 64 位客户订阅 token，否则 401。`direction` 省略时按出海；只有 `overseas` 和 `domestic` 合法。结果是线路或分组、套餐和已启用出口的交集，并使用客户 UUID。
+- 线路：`GET /l/{token}`、`GET /l/{token}/vless`。分组：`GET /s/{token}`。查询参数 `subscription` 必须是 64 位客户订阅 token，否则 401。带 `subscription` 的客户订阅 `direction` 省略时按出海；只有 `overseas` 和 `domestic` 合法。结果是线路或分组、套餐和已启用出口的交集，并使用客户 UUID。管理员分组导出（`/s/{token}` 不带 `subscription`，以及 `/api/subscription/clash` 等自动化导出）省略 `direction` 时导出全部节点，显式传方向才过滤。
 - 已认领设备的主人有一份免费订阅：`GET /d/{token}`、`GET /d/{token}/vless`，只含这一台设备。门户通过 `GET /portal/devices/{mac}/subscription-access` 取 token。
 
 重置客户订阅 token 会同时轮换 UUID。过期、停用或超额时，导出会退成无节点的直连配置，避免继续下发节点凭据。设备数限制在出口按在线源 IP 执行。细节、升级步骤和信任边界都在 [subscription-enforcement.md](../subscription-enforcement.md)。

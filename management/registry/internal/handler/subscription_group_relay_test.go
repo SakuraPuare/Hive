@@ -108,21 +108,24 @@ func TestSubscriptionGroupRelayMembershipAPI(t *testing.T) {
 func TestSubscriptionGroupRelayOperatorExports(t *testing.T) {
 	resetDB(t)
 	customerToken := setupCustomerSubscription(t)
+	insertSubTestNode(t, "334455667788")
+	mustExec(t, "UPDATE nodes SET cf_url=?, exit_direction='domestic' WHERE mac=?", "https://domestic.example.com", "334455667788")
 	groupID, groupToken := createTestGroup(t, "relay-export")
 	enabledID := createTestRelay(t, "中转启用", testRelayServer, testRelayUUID, "/relayws?ed=2560", 24080, true)
 	disabledID := createTestRelay(t, "中转禁用", testRelayOffHost, testRelayOffUUID, "/off", 24443, false)
 
 	nodesPath := fmt.Sprintf("/admin/subscription-groups/%d/nodes", groupID)
 	resp := doJSON("PUT", nodesPath, SetGroupNodesRequest{Nodes: []string{
-		"aabbccddeeff", relayToken(enabledID), relayToken(disabledID),
+		"aabbccddeeff", "334455667788", relayToken(enabledID), relayToken(disabledID),
 	}}, adminCookie())
 	assertStatus(t, resp, http.StatusOK)
 	resp.Body.Close()
 
+	// Omitted direction exports every node (both directions) plus relays.
 	clash := readBody(doJSON("GET", "/s/"+groupToken+"?format=clash", nil, nil))
 	for _, want := range []string{
 		"中转启用", "server: " + testRelayServer, "port: 24080", "uuid: " + testRelayUUID,
-		"servername: " + testRelayServer, `path: "/relayws"`, "test.example.com",
+		"servername: " + testRelayServer, `path: "/relayws"`, "test.example.com", "domestic.example.com",
 	} {
 		if !strings.Contains(clash, want) {
 			t.Fatalf("/s clash export missing %q:\n%s", want, clash)
@@ -146,6 +149,24 @@ func TestSubscriptionGroupRelayOperatorExports(t *testing.T) {
 	}
 	if strings.Contains(vless, testRelayOffUUID) || strings.Contains(vless, testRelayOffHost) {
 		t.Fatalf("/s vless export leaked disabled relay:\n%s", vless)
+	}
+	if !strings.Contains(vless, "domestic.example.com") {
+		t.Fatalf("/s vless export missing domestic node:\n%s", vless)
+	}
+
+	// Explicit direction keeps the old direction-split filter.
+	overseas := readBody(doJSON("GET", "/s/"+groupToken+"?format=clash&direction=overseas", nil, nil))
+	if !strings.Contains(overseas, "test.example.com") {
+		t.Fatalf("/s overseas clash export missing overseas node:\n%s", overseas)
+	}
+	if strings.Contains(overseas, "domestic.example.com") {
+		t.Fatalf("/s overseas clash export leaked domestic node:\n%s", overseas)
+	}
+	overseasVlessRaw := readBody(doJSON("GET", "/s/"+groupToken+"?format=vless&direction=overseas", nil, nil))
+	if decoded, err := base64.StdEncoding.DecodeString(overseasVlessRaw); err != nil {
+		t.Fatalf("decode overseas vless export: %v", err)
+	} else if strings.Contains(string(decoded), "domestic.example.com") {
+		t.Fatalf("/s overseas vless export leaked domestic node:\n%s", decoded)
 	}
 
 	domestic := readBody(doJSON("GET", "/s/"+groupToken+"?format=clash&direction=domestic", nil, nil))

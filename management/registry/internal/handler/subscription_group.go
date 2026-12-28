@@ -403,7 +403,7 @@ func (h *Handler) HandleResetGroupToken(w http.ResponseWriter, r *http.Request) 
 // @Failure      500 {string} string "Internal Server Error"
 // @Param        subscription query string false "客户订阅 Token（提供时校验套餐、额度和有效期）"
 // @Param        format query string false "显式格式（优先于 User-Agent）；省略时自动识别，默认 clash" Enums(clash,vless)
-// @Param        direction query string false "出口方向，默认 overseas" Enums(overseas,domestic)
+// @Param        direction query string false "出口方向；省略导出全部节点（配置同时包含境内与境外分组）" Enums(overseas,domestic)
 // @Router       /s/{token} [get]
 func (h *Handler) HandlePublicGroupSubscription(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -537,12 +537,14 @@ func (h *Handler) groupByExportCredential(credential string) (name string, nodes
 // serveGroupOperatorVless is the VLESS counterpart of serveGroupOperatorClash:
 // same node UUIDs, same no-quota trust boundary.
 func (h *Handler) serveGroupOperatorVless(w http.ResponseWriter, r *http.Request, nodes []model.Node, relays []model.RelayNode) {
-	direction, ok := normalizeDirection(r.URL.Query().Get("direction"))
+	direction, filter, ok := normalizeExportDirection(r.URL.Query().Get("direction"))
 	if !ok {
 		h.jsonErr(w, http.StatusBadRequest, "direction must be overseas or domestic")
 		return
 	}
-	nodes = filterNodesByDirection(nodes, direction)
+	if filter {
+		nodes = filterNodesByDirection(nodes, direction)
+	}
 	links := make([]string, 0, len(nodes)+len(relays))
 	for _, n := range nodes {
 		if link := vlessLink(n, n.XrayUUID, h.Config.XrayPath, h.Config.CFPreferredHost); link != "" {
@@ -550,7 +552,7 @@ func (h *Handler) serveGroupOperatorVless(w http.ResponseWriter, r *http.Request
 		}
 	}
 	// Relays are overseas-style endpoints: never emit them for domestic exports.
-	if direction == DirectionOverseas {
+	if direction != DirectionDomestic {
 		for _, relay := range relays {
 			if !relay.Enabled {
 				continue
@@ -577,13 +579,15 @@ func (h *Handler) serveGroupOperatorVless(w http.ResponseWriter, r *http.Request
 // automation credential, so nodes are rendered with their public node UUIDs and
 // the customer quota is not consulted.
 func (h *Handler) serveGroupOperatorClash(w http.ResponseWriter, r *http.Request, name string, nodes []model.Node, relays []model.RelayNode) {
-	direction, ok := normalizeDirection(r.URL.Query().Get("direction"))
+	direction, filter, ok := normalizeExportDirection(r.URL.Query().Get("direction"))
 	if !ok {
 		h.jsonErr(w, http.StatusBadRequest, "direction must be overseas or domestic")
 		return
 	}
-	nodes = filterNodesByDirection(nodes, direction)
-	if direction != DirectionOverseas {
+	if filter {
+		nodes = filterNodesByDirection(nodes, direction)
+	}
+	if direction == DirectionDomestic {
 		relays = nil
 	}
 	name = strings.NewReplacer("\r", " ", "\n", " ").Replace(name)

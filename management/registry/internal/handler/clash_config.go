@@ -36,6 +36,23 @@ func normalizeDirection(raw string) (string, bool) {
 	return "", false
 }
 
+// normalizeExportDirection validates the direction parameter of the operator
+// exports. An omitted value means "export everything" (filter=false): the
+// rendered config carries both the 境内 and 境外 groups, so one config serves
+// both directions. Explicit overseas/domestic values keep the direction-split
+// filter for callers that still ask for a single direction.
+func normalizeExportDirection(raw string) (direction string, filter bool, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "":
+		return "", false, true
+	case DirectionOverseas:
+		return DirectionOverseas, true, true
+	case DirectionDomestic:
+		return DirectionDomestic, true, true
+	}
+	return "", false, false
+}
+
 // normalizeGatewayDirection canonicalises a node's gateway split-routing mode.
 // The gateway renderer and the upstream-pool query both switch on this value;
 // if it is not canonical (older panel/API writes such as "Overseas" or a value
