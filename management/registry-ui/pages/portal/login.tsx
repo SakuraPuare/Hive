@@ -7,7 +7,8 @@ import { getErrorMessage } from '@/lib/i18n';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Globe, ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowRight, BookOpen } from 'lucide-react';
+import { HiveMark } from '@/components/layout/HiveMark';
 
 export default function PortalLoginPage() {
   const t = useTranslations('portal');
@@ -48,7 +49,7 @@ export default function PortalLoginPage() {
             style={{ animationDelay: '0ms' }}
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-md-primary elevation-1">
-              <Globe className="h-6 w-6 text-md-on-primary" aria-hidden="true" />
+              <HiveMark className="h-6 w-6 text-md-on-primary" />
             </div>
             <span className="font-display text-2xl font-600 text-md-on-primary-container tracking-tight">
               {t('brand')}
@@ -93,7 +94,7 @@ export default function PortalLoginPage() {
             style={{ animationDelay: '0ms' }}
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-md-primary elevation-1">
-              <Globe className="h-5 w-5 text-md-on-primary" aria-hidden="true" />
+              <HiveMark className="h-5 w-5 text-md-on-primary" />
             </div>
             <span className="font-display text-xl font-600 tracking-tight text-foreground">
               {t('brand')}

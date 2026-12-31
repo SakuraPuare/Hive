@@ -12,7 +12,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/router';
-import { AlertCircle, LogIn, BookOpen } from 'lucide-react';
+import { AlertCircle, BookOpen } from 'lucide-react';
+import { HiveMark } from '@/components/layout/HiveMark';
 
 // Client-side validation schema with real min(1) constraints.
 // The generated handlerAdminLoginRequestSchema uses .optional() fields and
@@ -54,7 +55,7 @@ export default function Login() {
                 bg-md-primary-container text-md-on-primary-container mb-5
                 elevation-1"
             >
-              <LogIn className="size-6" aria-hidden="true" />
+              <HiveMark className="size-6" />
             </div>
             <h1 className="font-display text-2xl font-600 tracking-tight text-foreground">
               {t('hiveRegistry')}

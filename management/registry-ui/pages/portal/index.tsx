@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { PublicHeader } from '@/components/layout/PublicHeader';
 import { Globe, Zap, Shield, ArrowRight, Check, AlertCircle, BookOpen } from 'lucide-react';
 
 type PlansStatus = 'loading' | 'error' | 'ready';
@@ -85,35 +86,33 @@ export default function PortalLandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       {/* Header */}
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/80 backdrop-blur-md px-6 py-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-md-primary-container text-md-on-primary-container">
-            <Globe className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <span className="font-display text-base font-600 tracking-tight">{t('brand')}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <Button asChild type="button" variant="ghost" aria-label={t('docsLink')}>
-            <Link href="/docs" className="gap-1.5">
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('docsLink')}</span>
-            </Link>
-          </Button>
-          {/* Login: text link on mobile, ghost button on desktop, to ease narrow-header crowding */}
-          <Button asChild type="button" variant="ghost" className="hidden sm:inline-flex">
-            <Link href="/portal/login">{t('login')}</Link>
-          </Button>
-          <Button
-            asChild
-            type="button"
-            variant="default"
-            className="state-layer ripple rounded-lg bg-md-primary text-md-on-primary elevation-1 hover:elevation-2 focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:outline-none transition-shadow"
-          >
-            <Link href="/portal/register">{t('register')}</Link>
-          </Button>
-        </div>
-      </header>
+      <PublicHeader
+        brandHref="/portal"
+        brandLabel={t('brand')}
+        controls={<ThemeToggle />}
+        actions={
+          <>
+            <Button asChild type="button" variant="ghost" aria-label={t('docsLink')}>
+              <Link href="/docs" className="gap-1.5">
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('docsLink')}</span>
+              </Link>
+            </Button>
+            {/* Login: text link on mobile, ghost button on desktop, to ease narrow-header crowding */}
+            <Button asChild type="button" variant="ghost" className="hidden sm:inline-flex">
+              <Link href="/portal/login">{t('login')}</Link>
+            </Button>
+            <Button
+              asChild
+              type="button"
+              variant="default"
+              className="state-layer ripple rounded-lg bg-md-primary text-md-on-primary elevation-1 hover:elevation-2 focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:outline-none transition-shadow"
+            >
+              <Link href="/portal/register">{t('register')}</Link>
+            </Button>
+          </>
+        }
+      />
 
       {/* Hero */}
       <section className="animate-fade-in flex flex-col items-center px-6 py-24 text-center bg-md-surface-container-low border-b">

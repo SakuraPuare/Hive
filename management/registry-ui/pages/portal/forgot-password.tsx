@@ -6,7 +6,8 @@ import { getErrorMessage } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Globe, ArrowRight, Mail } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
+import { HiveMark } from '@/components/layout/HiveMark';
 
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -41,7 +42,7 @@ export default function PortalForgotPasswordPage() {
         <div className="relative z-10 flex flex-col justify-center px-12 xl:px-20">
           <div className="flex items-center gap-3 mb-8 animate-slide-up" style={{ animationDelay: '0ms' }}>
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-md-primary/20">
-              <Globe className="h-7 w-7 text-md-on-primary-container" aria-hidden="true" />
+              <HiveMark className="h-7 w-7 text-md-on-primary-container" />
             </div>
             <span className="font-display text-2xl font-600 text-md-on-primary-container tracking-tight">{t('brand')}</span>
           </div>
@@ -56,7 +57,7 @@ export default function PortalForgotPasswordPage() {
           {/* Mobile logo */}
           <div className="flex items-center gap-2.5 mb-10 lg:hidden">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-md-primary-container">
-              <Globe className="h-5 w-5 text-md-on-primary-container" aria-hidden="true" />
+              <HiveMark className="h-5 w-5 text-md-on-primary-container" />
             </div>
             <span className="font-display text-xl font-600 tracking-tight">{t('brand')}</span>
           </div>

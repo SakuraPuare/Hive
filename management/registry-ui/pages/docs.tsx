@@ -1,10 +1,12 @@
 import React from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
-import { ArrowRight, Hexagon, LogIn } from 'lucide-react';
+import { ArrowRight, LogIn } from 'lucide-react';
 import { useLocale } from '@/lib/locale';
 import { DOCS_CONTENT } from '@/lib/docs-content';
+import { HiveMark } from '@/components/layout/HiveMark';
 import { LocaleToggle } from '@/components/layout/LocaleToggle';
+import { PublicHeader } from '@/components/layout/PublicHeader';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { ThemeColorPicker } from '@/components/layout/ThemeColorPicker';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -55,47 +57,30 @@ export default function DocsPage() {
         </a>
 
         {/* ── Sticky header ─────────────────────────────────────────── */}
-        <header className="sticky top-0 z-50 border-b border-md-outline-variant bg-md-surface/85 backdrop-blur-xl">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-4 py-2.5 md:flex-nowrap md:gap-x-3 md:px-6">
-            <Link
-              href="/portal"
-              className="state-layer flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-md-surface"
-            >
-              <span className="elevation-1 flex size-8 items-center justify-center rounded-xl bg-md-primary text-md-on-primary">
-                <Hexagon className="size-4" aria-hidden="true" />
-              </span>
-              <span className="font-display text-base font-600 tracking-tight text-foreground">
-                {t.brand}
-              </span>
-            </Link>
-            <span className="hidden h-5 w-px bg-md-outline-variant sm:block" aria-hidden="true" />
-            <span className="hidden min-w-0 truncate text-sm font-500 text-md-on-surface-variant sm:inline">
-              {t.header.pageName}
-            </span>
-
-            <div className="ml-auto flex items-center gap-0.5">
+        <PublicHeader
+          brandHref="/portal"
+          brandLabel={t.brand}
+          pageName={t.header.pageName}
+          controls={
+            <>
               <LocaleToggle groupLabel={t.header.language} />
               <ThemeColorPicker />
               <ThemeToggle />
-            </div>
-
-            <div className="flex w-full items-center justify-between gap-2 md:w-auto">
-              <span className="min-w-0 truncate text-xs font-500 text-md-on-surface-variant sm:hidden">
-                {t.header.pageName}
-              </span>
-              <Link
-                href="/portal/login"
-                className={cn(
-                  buttonVariants({ variant: 'default', size: 'sm' }),
-                  'rounded-full',
-                )}
-              >
-                <LogIn className="size-4" aria-hidden="true" />
-                {t.header.customerLogin}
-              </Link>
-            </div>
-          </div>
-        </header>
+            </>
+          }
+          actions={
+            <Link
+              href="/portal/login"
+              className={cn(
+                buttonVariants({ variant: 'default', size: 'sm' }),
+                'rounded-full',
+              )}
+            >
+              <LogIn className="size-4" aria-hidden="true" />
+              {t.header.customerLogin}
+            </Link>
+          }
+        />
 
         <main id="docs-main">
           {/* ── Hero ─────────────────────────────────────────────────── */}
@@ -214,7 +199,7 @@ export default function DocsPage() {
               <div className="max-w-sm">
                 <div className="flex items-center gap-2">
                   <span className="elevation-1 flex size-8 items-center justify-center rounded-xl bg-md-primary text-md-on-primary">
-                    <Hexagon className="size-4" aria-hidden="true" />
+                    <HiveMark className="size-4" />
                   </span>
                   <span className="font-display text-base font-600 tracking-tight text-foreground">
                     {t.brand}

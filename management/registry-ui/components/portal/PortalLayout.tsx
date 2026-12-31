@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useTranslations } from 'next-intl';
-import { Menu, X, LayoutDashboard, Package, MessageSquare, ShoppingCart, LogOut, ChevronDown, Globe, Gift, Megaphone, User, Router as RouterIcon, BookOpen } from 'lucide-react';
+import { Menu, X, LayoutDashboard, Package, MessageSquare, ShoppingCart, LogOut, ChevronDown, Gift, Megaphone, User, Router as RouterIcon, BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Brand } from '@/components/layout/Brand';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { ThemeColorPicker } from '@/components/layout/ThemeColorPicker';
 import { CustomerProvider, useCustomer, portalLogout } from '@/lib/portal-auth';
@@ -122,12 +123,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex h-16 max-w-6xl xl:max-w-7xl items-center justify-between px-4 md:px-6">
           {/* Logo + desktop nav */}
           <div className="flex items-center gap-3 xl:gap-4">
-            <Link href="/portal/dashboard" className="state-layer flex shrink-0 items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-md-primary text-md-on-primary elevation-1">
-                <Globe className="h-[18px] w-[18px]" aria-hidden="true" />
-              </div>
-              <span className="font-display text-base font-600 tracking-tight text-foreground">{t('brand')}</span>
-            </Link>
+            <Brand href="/portal/dashboard" label={t('brand')} size="md" className="state-layer" />
             <nav className="hidden xl:flex items-center" aria-label={t('brand')}>
               {navItems.map(({ href, label, icon: Icon }) => (
                 <Link

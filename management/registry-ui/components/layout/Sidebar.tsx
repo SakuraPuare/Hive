@@ -1,11 +1,12 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { LayoutDashboard, Server, Download, Route, Package, Users, ScrollText, ShieldCheck, Activity, UserCheck, ShoppingCart, Tag, MessageSquare, Megaphone, Globe, Waypoints, Upload, MonitorSmartphone } from 'lucide-react';
+import { LayoutDashboard, Server, Download, Route, Package, Users, ScrollText, ShieldCheck, Activity, UserCheck, ShoppingCart, Tag, MessageSquare, Megaphone, Waypoints, Upload, MonitorSmartphone } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { useCurrentUser } from '@/lib/auth';
+import { Brand } from '@/components/layout/Brand';
 
 /** First path segment, e.g. "/nodes/[id]" -> "nodes". Used for robust active matching. */
 function firstSegment(path: string): string {
@@ -104,19 +105,13 @@ function SidebarContent({ onNavigate }: SidebarContentProps) {
   return (
     <>
       <div className="flex h-16 shrink-0 items-center px-3">
-        <Link
+        <Brand
           href="/dashboard"
+          label={tAuth('hiveRegistry')}
+          size="md"
           onClick={onNavigate}
-          aria-label={tAuth('hiveRegistry')}
-          className="state-layer flex items-center gap-3 rounded-full py-1.5 pl-1.5 pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-        >
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-md-primary text-md-on-primary elevation-1">
-            <Globe className="h-[18px] w-[18px]" aria-hidden="true" />
-          </div>
-          <span className="font-display text-base font-600 tracking-tight text-foreground">
-            {tAuth('hiveRegistry')}
-          </span>
-        </Link>
+          className="state-layer gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+        />
       </div>
       <nav aria-label={tNav('mainNavigation')} className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
         {loading ? (

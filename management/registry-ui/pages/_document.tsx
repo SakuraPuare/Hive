@@ -13,7 +13,12 @@ const THEME_COLOR_INIT = `(function(){try{var k=localStorage.getItem('hive_theme
 export default function Document() {
   return (
     <Html>
-      <Head />
+      <Head>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/site.webmanifest" />
+      </Head>
       <body>
         {/* Inline blocking script: anti-FOUC theme-color init before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_COLOR_INIT }} />
