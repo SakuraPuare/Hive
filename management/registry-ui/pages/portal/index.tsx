@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
-import { Globe, Zap, Shield, ArrowRight, Check, AlertCircle } from 'lucide-react';
+import { Globe, Zap, Shield, ArrowRight, Check, AlertCircle, BookOpen } from 'lucide-react';
 
 type PlansStatus = 'loading' | 'error' | 'ready';
 
@@ -94,6 +94,12 @@ export default function PortalLandingPage() {
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Button asChild type="button" variant="ghost" aria-label={t('docsLink')}>
+            <Link href="/docs" className="gap-1.5">
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('docsLink')}</span>
+            </Link>
+          </Button>
           {/* Login: text link on mobile, ghost button on desktop, to ease narrow-header crowding */}
           <Button asChild type="button" variant="ghost" className="hidden sm:inline-flex">
             <Link href="/portal/login">{t('login')}</Link>
@@ -144,6 +150,14 @@ export default function PortalLandingPage() {
             <Link href="/portal/plans">{t('viewPlans')}</Link>
           </Button>
         </div>
+        <Link
+          href="/docs"
+          className="mt-6 inline-flex items-center gap-1.5 rounded-md text-sm font-500 text-md-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2"
+        >
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          {t('docsLink')}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </section>
 
       {/* Plans preview — three-state (loading / error / ready), announced via aria-live */}
@@ -319,6 +333,13 @@ export default function PortalLandingPage() {
       {/* Footer */}
       <footer className="mt-auto flex flex-col items-center gap-2 border-t bg-md-surface-container-low px-6 py-8 text-center">
         <p className="text-sm text-muted-foreground">{t('footerText')}</p>
+        <Link
+          href="/docs"
+          className="state-layer inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+          <BookOpen className="h-3 w-3" aria-hidden="true" />
+          {t('docsLink')}
+        </Link>
         <Link
           href="/login"
           aria-label={t('adminEntryHint')}
