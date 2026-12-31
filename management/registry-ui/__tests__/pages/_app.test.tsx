@@ -48,6 +48,15 @@ describe('_app.tsx layout routing', () => {
     expect(screen.getByTestId('page-content')).toBeInTheDocument();
   });
 
+  it('renders /docs without any layout', () => {
+    mockRouter.pathname = '/docs';
+    render(<App Component={DummyPage} pageProps={{}} router={mockRouter as any} />);
+
+    expect(screen.queryByTestId('app-layout')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('portal-layout')).not.toBeInTheDocument();
+    expect(screen.getByTestId('page-content')).toBeInTheDocument();
+  });
+
   it('renders /portal/login without any layout', () => {
     mockRouter.pathname = '/portal/login';
     render(<App Component={DummyPage} pageProps={{}} router={mockRouter as any} />);

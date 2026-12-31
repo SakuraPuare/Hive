@@ -35,7 +35,7 @@ const allMessages: Record<Locale, Record<string, unknown>> = {
   en: enMessages,
 };
 
-const NO_LAYOUT_PATHS = ['/', '/login'];
+const NO_LAYOUT_PATHS = ['/', '/login', '/docs'];
 const PORTAL_NO_LAYOUT_PATHS = ['/portal', '/portal/login', '/portal/register', '/portal/forgot-password', '/portal/reset-password'];
 
 function IntlWrapper({ children }: { children: React.ReactNode }) {
