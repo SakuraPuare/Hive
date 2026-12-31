@@ -48,6 +48,13 @@ describe('PortalRegisterPage', () => {
     expect(docsLink.closest('a')).toHaveAttribute('href', '/docs');
   });
 
+  it('renders link to the status page', () => {
+    render(<PortalRegisterPage />);
+
+    const statusLink = screen.getByText('portal.statusLink');
+    expect(statusLink.closest('a')).toHaveAttribute('href', '/status');
+  });
+
   it('registers, logs in, and refreshes the customer before redirecting', async () => {
     mockPortalRegister.mockResolvedValueOnce({ id: 1 });
     const user = userEvent.setup();

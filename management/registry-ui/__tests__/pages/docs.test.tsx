@@ -204,6 +204,7 @@ describe('DocsPage', () => {
     expect(hrefs.filter((h) => h === '/login' || h.startsWith('/login'))).toEqual([]);
     expect(hrefs).toContain('/portal');
     expect(hrefs).toContain('/portal/login');
+    expect(hrefs).toContain('/status');
     expect(screen.queryByRole('link', { name: /管理端|Admin/ })).not.toBeInTheDocument();
 
     const text = container.textContent ?? '';
@@ -260,6 +261,7 @@ describe('DocsPage', () => {
     expect(enText).not.toMatch(/\badmin(?:istrator)?\b/i);
     const enHrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
     expect(enHrefs.filter((h) => h === '/login' || h.startsWith('/login'))).toEqual([]);
+    expect(enHrefs).toContain('/status');
 
     await user.click(screen.getByRole('radio', { name: '中文' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(zh.hero.title);

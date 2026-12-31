@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import type { AppProps } from 'next/app';
 import App from '@/pages/_app';
 import { mockRouter } from '@/test/setup';
 
@@ -51,6 +52,21 @@ describe('_app.tsx layout routing', () => {
   it('renders /docs without any layout', () => {
     mockRouter.pathname = '/docs';
     render(<App Component={DummyPage} pageProps={{}} router={mockRouter as any} />);
+
+    expect(screen.queryByTestId('app-layout')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('portal-layout')).not.toBeInTheDocument();
+    expect(screen.getByTestId('page-content')).toBeInTheDocument();
+  });
+
+  it('renders /status without any layout', () => {
+    mockRouter.pathname = '/status';
+    render(
+      <App
+        Component={DummyPage}
+        pageProps={{}}
+        router={mockRouter as unknown as AppProps['router']}
+      />,
+    );
 
     expect(screen.queryByTestId('app-layout')).not.toBeInTheDocument();
     expect(screen.queryByTestId('portal-layout')).not.toBeInTheDocument();

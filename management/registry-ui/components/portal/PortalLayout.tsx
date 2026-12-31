@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useTranslations } from 'next-intl';
-import { Menu, X, LayoutDashboard, Package, MessageSquare, ShoppingCart, LogOut, ChevronDown, Gift, Megaphone, User, Router as RouterIcon, BookOpen } from 'lucide-react';
+import { Menu, X, LayoutDashboard, Package, MessageSquare, ShoppingCart, LogOut, ChevronDown, Gift, Megaphone, User, Router as RouterIcon, BookOpen, Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Brand } from '@/components/layout/Brand';
 import { PageTitle } from '@/components/layout/PageTitle';
@@ -55,6 +55,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
     { href: '/portal/referral', label: t('navReferral'), icon: Gift },
     { href: '/portal/announcements', label: t('navAnnouncements'), icon: Megaphone },
     { href: '/docs', label: t('navDocs'), icon: BookOpen },
+    { href: '/status', label: t('navStatus'), icon: Activity },
   ];
 
   const isActive = (href: string) =>

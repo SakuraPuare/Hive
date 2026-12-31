@@ -46,6 +46,9 @@ describe('PortalLayout', () => {
     const docsLinks = screen.getAllByText('portal.navDocs');
     expect(docsLinks.length).toBeGreaterThanOrEqual(1);
     expect(docsLinks[0].closest('a')).toHaveAttribute('href', '/docs');
+    const statusLinks = screen.getAllByText('portal.navStatus');
+    expect(statusLinks.length).toBeGreaterThanOrEqual(1);
+    expect(statusLinks[0].closest('a')).toHaveAttribute('href', '/status');
   });
 
   it('shows customer nickname in user dropdown', () => {
@@ -158,6 +161,16 @@ describe('PortalLayout', () => {
 
     const docsLinks = screen.getAllByText('portal.navDocs');
     const desktopLink = docsLinks[0].closest('a');
+    expect(desktopLink?.className).toContain('bg-md-secondary-container');
+    expect(desktopLink).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('highlights active status nav item', () => {
+    mockRouter.pathname = '/status';
+    render(<PortalLayout><div /></PortalLayout>);
+
+    const statusLinks = screen.getAllByText('portal.navStatus');
+    const desktopLink = statusLinks[0].closest('a');
     expect(desktopLink?.className).toContain('bg-md-secondary-container');
     expect(desktopLink).toHaveAttribute('aria-current', 'page');
   });

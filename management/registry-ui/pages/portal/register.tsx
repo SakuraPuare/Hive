@@ -7,7 +7,7 @@ import { getErrorMessage } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowRight, Tag, X, BookOpen } from 'lucide-react';
+import { ArrowRight, Tag, X, BookOpen, Activity } from 'lucide-react';
 import { HiveMark } from '@/components/layout/HiveMark';
 import { PageTitle } from '@/components/layout/PageTitle';
 
@@ -303,13 +303,20 @@ export default function PortalRegisterPage() {
             </form>
           </div>
 
-          <div className="mt-6 flex justify-center">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-1">
             <Link
               href="/docs"
               className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-500 text-md-on-surface-variant transition-colors hover:text-md-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
             >
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               {t('docsLink')}
+            </Link>
+            <Link
+              href="/status"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-500 text-md-on-surface-variant transition-colors hover:text-md-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
+            >
+              <Activity className="h-4 w-4" aria-hidden="true" />
+              {t('statusLink')}
             </Link>
           </div>
         </div>

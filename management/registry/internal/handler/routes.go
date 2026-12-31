@@ -229,6 +229,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/risk-events", perm("customer:read")(h.HandleListRiskEvents))
 
 	// ── 客户门户（公开）──────────────────────────────────────────────────────
+	mux.HandleFunc("GET /status", h.HandlePublicStatus)
 	// Browser-facing credential POSTs require Content-Type: application/json so
 	// a cross-site simple request (text/plain form/fetch) cannot drive them.
 	maxAuthBody := middleware.MaxBodyBytes(64 << 10)

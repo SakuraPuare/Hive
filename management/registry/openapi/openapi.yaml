@@ -798,6 +798,41 @@ definitions:
           type: string
         type: array
     type: object
+  handler.PublicStatusComponent:
+    properties:
+      id:
+        enum:
+        - portal
+        - subscription
+        - edge_network
+        - device_management
+        example: edge_network
+        type: string
+      status:
+        enum:
+        - operational
+        - degraded
+        - outage
+        example: operational
+        type: string
+    type: object
+  handler.PublicStatusResponse:
+    properties:
+      components:
+        items:
+          $ref: '#/definitions/handler.PublicStatusComponent'
+        type: array
+      status:
+        enum:
+        - operational
+        - degraded
+        - outage
+        example: operational
+        type: string
+      updated_at:
+        example: "2026-12-31T12:00:00Z"
+        type: string
+    type: object
   handler.RelayNodeInput:
     properties:
       enabled:
@@ -6793,7 +6828,7 @@ paths:
         in: query
         name: format
         type: string
-      - description: 出口方向，默认 overseas
+      - description: 出口方向；省略导出全部节点（配置同时包含境内与境外分组）
         enum:
         - overseas
         - domestic
@@ -6904,17 +6939,39 @@ paths:
       summary: Read the trusted exit server accounting generation
       tags:
       - servers
+  /status:
+    get:
+      description: 面向终端用户的服务组件健康状态汇总，仅返回粗粒度状态枚举，不含节点细节
+      operationId: PublicStatus
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.PublicStatusResponse'
+      summary: 公开服务状态
+      tags:
+      - portal-public
   /subscription:
     get:
       description: |-
         返回 base64 编码的 VLESS 订阅链接
         管理导出可用 ?token=<ADMIN_API_SECRET|API_SECRET|分组 token>；分组 token 只导出该分组且不计客户额度。
+        管理导出省略 direction 时导出全部节点（境外与回国都有）；?direction=overseas/domestic 只导出对应方向。
       operationId: SubscriptionVless
       parameters:
       - description: 客户订阅 Token（额度和有效期校验）
         in: query
         name: subscription
         required: true
+        type: string
+      - description: 出口方向；省略导出全部节点
+        enum:
+        - overseas
+        - domestic
+        in: query
+        name: direction
         type: string
       produces:
       - text/plain
@@ -6923,6 +6980,10 @@ paths:
           description: VLESS subscription
           schema:
             type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -6935,12 +6996,20 @@ paths:
       description: |-
         返回 Clash/Mihomo YAML 格式订阅配置
         管理导出可用 ?token=<ADMIN_API_SECRET|API_SECRET|分组 token>；分组 token 只导出该分组且不计客户额度。
+        管理导出省略 direction 时导出全部节点（配置同时包含境内与境外分组）；?direction=overseas/domestic 只导出对应方向。
       operationId: SubscriptionClash
       parameters:
       - description: 客户订阅 Token（额度和有效期校验）
         in: query
         name: subscription
         required: true
+        type: string
+      - description: 出口方向；省略导出全部节点
+        enum:
+        - overseas
+        - domestic
+        in: query
+        name: direction
         type: string
       produces:
       - text/plain
@@ -6949,6 +7018,10 @@ paths:
           description: Clash subscription
           schema:
             type: string
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:

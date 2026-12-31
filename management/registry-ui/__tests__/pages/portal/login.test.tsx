@@ -48,6 +48,13 @@ describe('PortalLoginPage', () => {
     expect(docsLink.closest('a')).toHaveAttribute('href', '/docs');
   });
 
+  it('renders link to the status page', () => {
+    render(<PortalLoginPage />);
+
+    const statusLink = screen.getByText('portal.statusLink');
+    expect(statusLink.closest('a')).toHaveAttribute('href', '/status');
+  });
+
   it('calls portalLogin on form submit and redirects on success', async () => {
     mockPortalLogin.mockResolvedValueOnce({ ok: true });
     const user = userEvent.setup();

@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { PublicHeader } from '@/components/layout/PublicHeader';
-import { Globe, Zap, Shield, ArrowRight, Check, AlertCircle, BookOpen } from 'lucide-react';
+import { Globe, Zap, Shield, ArrowRight, Check, AlertCircle, BookOpen, Activity } from 'lucide-react';
 import { PageTitle } from '@/components/layout/PageTitle';
 
 type PlansStatus = 'loading' | 'error' | 'ready';
@@ -98,6 +98,12 @@ export default function PortalLandingPage() {
               <Link href="/docs" className="gap-1.5">
                 <BookOpen className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{t('docsLink')}</span>
+              </Link>
+            </Button>
+            <Button asChild type="button" variant="ghost" aria-label={t('statusLink')}>
+              <Link href="/status" className="gap-1.5">
+                <Activity className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('statusLink')}</span>
               </Link>
             </Button>
             {/* Login: text link on mobile, ghost button on desktop, to ease narrow-header crowding */}
@@ -340,6 +346,13 @@ export default function PortalLandingPage() {
         >
           <BookOpen className="h-3 w-3" aria-hidden="true" />
           {t('docsLink')}
+        </Link>
+        <Link
+          href="/status"
+          className="state-layer inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+          <Activity className="h-3 w-3" aria-hidden="true" />
+          {t('statusLink')}
         </Link>
         <Link
           href="/login"

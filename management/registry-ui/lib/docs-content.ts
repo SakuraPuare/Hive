@@ -720,6 +720,7 @@ const zh: DocsContent = {
     links: [
       { label: '客户门户', href: '/portal' },
       { label: '客户登录', href: '/portal/login' },
+      { label: '服务状态', href: '/status' },
     ],
     copyright: '© 2026 Hive. 保留所有权利。',
     note: '本页为使用文档，内容随产品更新。',
@@ -1256,6 +1257,7 @@ const en: DocsContent = {
     links: [
       { label: 'Customer portal', href: '/portal' },
       { label: 'Customer sign in', href: '/portal/login' },
+      { label: 'Service status', href: '/status' },
     ],
     copyright: '© 2026 Hive. All rights reserved.',
     note: 'User documentation; content is updated with the product.',
