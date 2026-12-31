@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ArrowRight, KeyRound, AlertCircle } from 'lucide-react';
 import { HiveMark } from '@/components/layout/HiveMark';
+import { PageTitle } from '@/components/layout/PageTitle';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LEN = 8;
@@ -90,6 +91,7 @@ export default function PortalResetPasswordPage() {
 
   return (
     <div className="flex min-h-screen bg-background">
+      <PageTitle title={t('resetTitle')} />
       {/* Skip link — keyboard users bypass branding panel (WCAG 2.4.1) */}
       <a
         href="#reset-password-form"

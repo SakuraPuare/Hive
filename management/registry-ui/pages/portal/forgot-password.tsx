@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ArrowRight, Mail } from 'lucide-react';
 import { HiveMark } from '@/components/layout/HiveMark';
+import { PageTitle } from '@/components/layout/PageTitle';
 
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -23,6 +24,7 @@ export default function PortalForgotPasswordPage() {
 
   return (
     <div className="flex min-h-screen">
+      <PageTitle title={t('forgotTitle')} />
       {/* Skip link — keyboard users bypass branding panel (WCAG 2.4.1) */}
       <a
         href="#forgot-form"

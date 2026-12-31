@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { Globe, Zap, Shield, ArrowRight, Check, AlertCircle, BookOpen } from 'lucide-react';
+import { PageTitle } from '@/components/layout/PageTitle';
 
 type PlansStatus = 'loading' | 'error' | 'ready';
 
@@ -85,6 +86,7 @@ export default function PortalLandingPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <PageTitle title={t('landingTitle')} />
       {/* Header */}
       <PublicHeader
         brandHref="/portal"

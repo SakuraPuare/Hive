@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import Head from 'next/head';
 import Link from 'next/link';
 import { z } from 'zod';
 import { AdminService } from '@/src/generated/client';
@@ -14,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/router';
 import { AlertCircle, BookOpen } from 'lucide-react';
 import { HiveMark } from '@/components/layout/HiveMark';
+import { PageTitle } from '@/components/layout/PageTitle';
 
 // Client-side validation schema with real min(1) constraints.
 // The generated handlerAdminLoginRequestSchema uses .optional() fields and
@@ -36,9 +36,7 @@ export default function Login() {
 
   return (
     <>
-      <Head>
-        <title>{t('pageTitle')} — Hive Registry</title>
-      </Head>
+      <PageTitle title={t('pageTitle')} />
       {/* Skip link for keyboard users (mirrors portal/login.tsx pattern) */}
       <a
         href="#login-form"

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Menu, X, LayoutDashboard, Package, MessageSquare, ShoppingCart, LogOut, ChevronDown, Gift, Megaphone, User, Router as RouterIcon, BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Brand } from '@/components/layout/Brand';
+import { PageTitle } from '@/components/layout/PageTitle';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { ThemeColorPicker } from '@/components/layout/ThemeColorPicker';
 import { CustomerProvider, useCustomer, portalLogout } from '@/lib/portal-auth';
@@ -28,6 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useOptionalToast } from '@/components/ui/toast';
+import { PORTAL_ROUTE_TITLES } from '@/lib/page-titles';
 
 const initialOf = (name?: string | null, email?: string | null) =>
   (name || email || '?').charAt(0).toUpperCase();
@@ -36,6 +38,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
   const t = useTranslations('portal');
   const tCommon = useTranslations('common');
   const router = useRouter();
+  const key = PORTAL_ROUTE_TITLES[router.pathname];
   const { customer, loading } = useCustomer();
   const toast = useOptionalToast();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -283,7 +286,10 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main id="portal-main" tabIndex={-1} className="mx-auto max-w-6xl xl:max-w-7xl p-4 md:p-6 lg:p-8 focus:outline-none">{children}</main>
+      <main id="portal-main" tabIndex={-1} className="mx-auto max-w-6xl xl:max-w-7xl p-4 md:p-6 lg:p-8 focus:outline-none">
+        <PageTitle title={key ? t(key) : undefined} />
+        {children}
+      </main>
 
       {/* Logout confirmation */}
       <Dialog open={confirmOpen} onOpenChange={(o) => { if (!isLoggingOut) setConfirmOpen(o); }}>

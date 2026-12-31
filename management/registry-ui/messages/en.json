@@ -929,6 +929,7 @@
   },
   "portal": {
     "brand": "Hive",
+    "landingTitle": "Subscription Portal",
     "navDashboard": "Dashboard",
     "navPlans": "Plans",
     "navTickets": "Tickets",

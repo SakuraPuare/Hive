@@ -2,6 +2,7 @@ import React from 'react';
 import { useRouter } from 'next/router';
 import { LogOut, Menu } from 'lucide-react';
 import { Sidebar, SidebarDrawer } from './Sidebar';
+import { PageTitle } from './PageTitle';
 import { ThemeToggle } from './ThemeToggle';
 import { ThemeColorPicker } from './ThemeColorPicker';
 import { LocaleToggle } from './LocaleToggle';
@@ -27,6 +28,7 @@ import { sessionApi } from '@/lib/openapi-session';
 import { CurrentUserProvider, useCurrentUser } from '@/lib/auth';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useTranslations } from 'next-intl';
+import { ADMIN_ROUTE_TITLES } from '@/lib/page-titles';
 
 async function performLogout() {
   try {
@@ -111,6 +113,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const tNav = useTranslations('nav');
   const router = useRouter();
   const [navOpen, setNavOpen] = React.useState(false);
+  const key = ADMIN_ROUTE_TITLES[router.pathname];
 
   // Close the mobile drawer on any route change (covers browser back/forward
   // and programmatic navigation, not just in-drawer link clicks).
@@ -164,6 +167,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               tabIndex={-1}
               className="flex-1 overflow-y-auto px-6 py-8 outline-none sm:px-8 lg:px-10"
             >
+              <PageTitle title={key ? tNav(key) : undefined} />
               {children}
             </main>
           </div>

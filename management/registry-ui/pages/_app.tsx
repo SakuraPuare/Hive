@@ -5,6 +5,7 @@ import { Roboto_Flex, Lexend } from 'next/font/google';
 import { ThemeProvider } from 'next-themes';
 import { NextIntlClientProvider } from 'next-intl';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { PageTitle } from '@/components/layout/PageTitle';
 import { PortalLayout } from '@/components/portal/PortalLayout';
 import { LocaleProvider, useLocale, type Locale } from '@/lib/locale';
 import { ThemeColorProvider } from '@/lib/theme-color';
@@ -71,6 +72,7 @@ export default function App({ Component, pageProps }: AppProps) {
           <ThemeColorProvider>
             <div className={`${robotoFlex.variable} ${lexend.variable}`}>
               <ToastProvider>
+                <PageTitle />
                 {content}
               </ToastProvider>
             </div>

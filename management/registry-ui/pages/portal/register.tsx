@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ArrowRight, Tag, X, BookOpen } from 'lucide-react';
 import { HiveMark } from '@/components/layout/HiveMark';
+import { PageTitle } from '@/components/layout/PageTitle';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -73,6 +74,7 @@ export default function PortalRegisterPage() {
 
   return (
     <div className="flex min-h-screen bg-background">
+      <PageTitle title={t('customerRegister')} />
       <a
         href="#register-form"
         className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-lg focus:bg-md-primary focus:px-4 focus:py-2 focus:text-md-on-primary"

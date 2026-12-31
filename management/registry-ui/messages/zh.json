@@ -929,6 +929,7 @@
   },
   "portal": {
     "brand": "Hive",
+    "landingTitle": "订阅门户",
     "navDashboard": "仪表盘",
     "navPlans": "套餐",
     "navTickets": "工单",
