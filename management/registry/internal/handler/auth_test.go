@@ -117,9 +117,13 @@ func TestMe_ExpiredSession(t *testing.T) {
 	resetDB(t)
 
 	// 创建一个已过期的 cookie
+	expiredValue, err := testAuth.CreateAdminSession(1000000000, "admin", "superadmin") // 2001年，已过期
+	if err != nil {
+		t.Fatalf("create expired session: %v", err)
+	}
 	expiredCookie := &http.Cookie{
 		Name:  testCfg.AdminCookieName,
-		Value: testAuth.MakeSessionValue(1000000000, "admin", "superadmin"), // 2001年，已过期
+		Value: expiredValue,
 	}
 	resp := doJSON("GET", "/admin/me", nil, expiredCookie)
 	assertStatus(t, resp, http.StatusUnauthorized)

@@ -86,7 +86,11 @@ func (h *Handler) HandleAdminLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	expUnix := time.Now().UTC().Add(h.Auth.Config.AdminSessionTTL).Unix()
-	token := h.Auth.MakeSessionValue(expUnix, req.Username, u.Role)
+	token, err := h.Auth.CreateAdminSession(expUnix, req.Username, u.Role)
+	if err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "create session: "+err.Error())
+		return
+	}
 
 	secure := isSecureRequest(r)
 	http.SetCookie(w, &http.Cookie{
@@ -117,6 +121,7 @@ func (h *Handler) HandleAdminLogout(w http.ResponseWriter, r *http.Request) {
 	if username, _, ok := h.Auth.ParseSession(r); ok {
 		store.WriteAuditLog(h.DB, username, "logout", "", getClientIP(r))
 	}
+	h.Auth.RevokeAdminSession(r)
 	secure := isSecureRequest(r)
 	http.SetCookie(w, &http.Cookie{
 		Name:     h.Auth.Config.AdminCookieName,

@@ -241,6 +241,9 @@ func (h *Handler) HandleDeleteUser(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusNotFound, "user not found")
 		return
 	}
+	if err := h.Auth.RevokeAllAdminSessions(targetUsername); err != nil {
+		log.Printf("revoke admin sessions for deleted user %s: %v", targetUsername, err)
+	}
 	store.WriteAuditLog(h.DB, actor, "user_delete", "deleted user: "+targetUsername, getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok"})
 }
@@ -307,6 +310,9 @@ func (h *Handler) HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 	if result.RowsAffected == 0 {
 		h.jsonErr(w, http.StatusNotFound, "user not found")
 		return
+	}
+	if err := h.Auth.RevokeAllAdminSessions(targetUsername); err != nil {
+		log.Printf("revoke admin sessions for changed user %s: %v", targetUsername, err)
 	}
 	store.WriteAuditLog(h.DB, actor, "password_change", "changed password for: "+targetUsername, getClientIP(r))
 	h.jsonOK(w, map[string]string{"status": "ok"})

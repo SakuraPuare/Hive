@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
@@ -33,32 +34,119 @@ func (a *Auth) hmacKey(domain string) []byte {
 	return []byte(a.Config.AdminSessionSecret + "\x00" + domain)
 }
 
-// userSessionEpoch returns the account's current session epoch. Bumping the
-// column revokes every cookie minted before the password changed.
-func (a *Auth) userSessionEpoch(username string) uint64 {
+// sessionIDBytes is the entropy of a server-side session identifier (64 hex chars).
+const sessionIDBytes = 32
+
+// newSessionID returns a random 64-hex session identifier.
+func newSessionID() (string, error) {
+	buf := make([]byte, sessionIDBytes)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+// validSessionID reports whether s is a 64-char lowercase hex session identifier.
+func validSessionID(s string) bool {
+	if len(s) != sessionIDBytes*2 {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// signSession appends an HMAC signature to payload for the given audience domain.
+func (a *Auth) signSession(domain, payload string) string {
+	mac := hmac.New(sha256.New, a.hmacKey(domain))
+	_, _ = mac.Write([]byte(payload))
+	return payload + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// verifySessionSignature splits the trailing signature, checks it in constant
+// time, and returns the payload when the signature is valid.
+func (a *Auth) verifySessionSignature(domain, value string) (string, bool) {
+	lastDot := strings.LastIndex(value, ".")
+	if lastDot < 0 {
+		return "", false
+	}
+	payload := value[:lastDot]
+	gotSig := value[lastDot+1:]
+	mac := hmac.New(sha256.New, a.hmacKey(domain))
+	_, _ = mac.Write([]byte(payload))
+	wantSig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	if subtle.ConstantTimeCompare([]byte(gotSig), []byte(wantSig)) != 1 {
+		return "", false
+	}
+	return payload, true
+}
+
+// adminIdentity returns the account id and current session epoch for username.
+// Bumping the epoch revokes every cookie minted before the password changed.
+func (a *Auth) adminIdentity(username string) (uid uint, epoch uint64) {
 	if a.DB == nil {
-		return 0
+		return 0, 0
 	}
 	var row struct {
 		ID    uint
 		Epoch uint64
 	}
 	a.DB.Raw("SELECT id, session_epoch AS epoch FROM users WHERE username = ?", username).Scan(&row)
-	if row.ID == 0 {
-		return 0
-	}
-	return row.Epoch
+	return row.ID, row.Epoch
 }
 
-// MakeSessionValue generates a signed cookie value: {expUnix}.{username}.{role}.{epoch}.{sig}
-func (a *Auth) MakeSessionValue(exp int64, username, role string) string {
-	expStr := strconv.FormatInt(exp, 10)
-	epochStr := strconv.FormatUint(a.userSessionEpoch(username), 10)
-	payload := expStr + "." + username + "." + role + "." + epochStr
-	mac := hmac.New(sha256.New, a.hmacKey("admin"))
-	_, _ = mac.Write([]byte(payload))
-	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	return payload + "." + sig
+// sessionActive reports whether the server-side session row exists, belongs to
+// the subject, is unrevoked, and has not expired.
+func (a *Auth) sessionActive(sid, subjectType string, subjectID uint) bool {
+	if a.DB == nil {
+		return true
+	}
+	var row struct {
+		Cnt int64
+	}
+	err := a.DB.Raw(
+		"SELECT COUNT(*) AS cnt FROM auth_sessions WHERE id = ? AND subject_type = ? AND subject_id = ? AND revoked_at IS NULL AND expires_at > NOW()",
+		sid, subjectType, subjectID,
+	).Scan(&row).Error
+	return err == nil && row.Cnt > 0
+}
+
+// insertSession records a new server-side session row and prunes expired or
+// revoked rows older than a week. Prune errors are ignored.
+func (a *Auth) insertSession(sid, subjectType string, subjectID uint, exp int64) error {
+	if err := a.DB.Exec(
+		"INSERT INTO auth_sessions (id, subject_type, subject_id, expires_at, created_at) VALUES (?, ?, ?, ?, NOW())",
+		sid, subjectType, subjectID, time.Unix(exp, 0).UTC(),
+	).Error; err != nil {
+		return err
+	}
+	a.DB.Exec("DELETE FROM auth_sessions WHERE expires_at < NOW() - INTERVAL 7 DAY OR (revoked_at IS NOT NULL AND revoked_at < NOW() - INTERVAL 7 DAY)")
+	return nil
+}
+
+// CreateAdminSession mints a signed admin cookie value and records the session
+// server-side so it can be revoked on logout.
+func (a *Auth) CreateAdminSession(exp int64, username, role string) (string, error) {
+	if a.DB == nil {
+		return "", fmt.Errorf("database unavailable")
+	}
+	uid, epoch := a.adminIdentity(username)
+	if uid == 0 {
+		return "", fmt.Errorf("user not found")
+	}
+	sid, err := newSessionID()
+	if err != nil {
+		return "", err
+	}
+	if err := a.insertSession(sid, "admin", uid, exp); err != nil {
+		return "", err
+	}
+	payload := strconv.FormatInt(exp, 10) + "." + username + "." + role + "." + strconv.FormatUint(epoch, 10) + "." + sid
+	return a.signSession("admin", payload), nil
 }
 
 // ParseSession parses and validates the session cookie, returns (username, role, valid).
@@ -70,41 +158,60 @@ func (a *Auth) ParseSession(r *http.Request) (username, role string, valid bool)
 	if err != nil {
 		return "", "", false
 	}
-	lastDot := strings.LastIndex(c.Value, ".")
-	if lastDot < 0 {
-		return "", "", false
-	}
-	payload := c.Value[:lastDot]
-	gotSig := c.Value[lastDot+1:]
-
-	mac := hmac.New(sha256.New, a.hmacKey("admin"))
-	_, _ = mac.Write([]byte(payload))
-	wantSig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	if subtle.ConstantTimeCompare([]byte(gotSig), []byte(wantSig)) != 1 {
+	payload, ok := a.verifySessionSignature("admin", c.Value)
+	if !ok {
 		return "", "", false
 	}
 
-	// {expUnix}.{username}.{role}.{epoch}; the username may itself contain dots.
+	// {expUnix}.{username}.{role}.{epoch}.{sid}; the username may itself contain dots.
 	parts := strings.Split(payload, ".")
-	if len(parts) < 4 {
+	if len(parts) < 5 {
 		return "", "", false
 	}
-	epochUnix, err := strconv.ParseUint(parts[len(parts)-1], 10, 64)
+	sid := parts[len(parts)-1]
+	if !validSessionID(sid) {
+		return "", "", false
+	}
+	epochUnix, err := strconv.ParseUint(parts[len(parts)-2], 10, 64)
 	if err != nil {
 		return "", "", false
 	}
-	role = parts[len(parts)-2]
-	username = strings.Join(parts[1:len(parts)-2], ".")
+	role = parts[len(parts)-3]
+	username = strings.Join(parts[1:len(parts)-3], ".")
 	expUnix, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil || time.Now().Unix() > expUnix {
 		return "", "", false
 	}
-	// A password change bumps the stored epoch, so cookies minted earlier stop
-	// authenticating even though their signature and expiry are still valid.
-	if a.DB != nil && a.userSessionEpoch(username) != epochUnix {
-		return "", "", false
+	if a.DB != nil {
+		uid, epoch := a.adminIdentity(username)
+		// A password change bumps the stored epoch, so cookies minted earlier stop
+		// authenticating even though their signature and expiry are still valid.
+		if uid == 0 || epoch != epochUnix {
+			return "", "", false
+		}
+		if !a.sessionActive(sid, "admin", uid) {
+			return "", "", false
+		}
 	}
 	return username, role, true
+}
+
+// RevokeAdminSession revokes the server-side session referenced by the request's
+// admin cookie. Missing cookie, bad signature, or nil DB are silent no-ops.
+func (a *Auth) RevokeAdminSession(r *http.Request) {
+	a.revokeSessionFromCookie(r, a.Config.AdminCookieName, "admin")
+}
+
+// RevokeAllAdminSessions deletes every server-side session for username.
+func (a *Auth) RevokeAllAdminSessions(username string) error {
+	if a.DB == nil {
+		return fmt.Errorf("database unavailable")
+	}
+	uid, _ := a.adminIdentity(username)
+	if uid == 0 {
+		return nil
+	}
+	return a.DB.Exec("DELETE FROM auth_sessions WHERE subject_type = ? AND subject_id = ?", "admin", uid).Error
 }
 
 // automationContextKey marks a request that RequirePerm admitted through the
@@ -160,32 +267,40 @@ func (a *Auth) RequirePerm(perm string) func(http.HandlerFunc) http.HandlerFunc 
 	}
 }
 
-// customerSessionEpoch returns the account's current session epoch.
-func (a *Auth) customerSessionEpoch(customerID uint) uint64 {
-	if a.DB == nil {
-		return 0
+// customerIdentity returns the account id and current session epoch for a
+// customer. A missing customer yields (0, 0). The id is the existence check:
+// session_epoch defaults to 0 for fresh accounts, so epoch 0 is valid.
+func (a *Auth) customerIdentity(customerID uint) (id uint, epoch uint64) {
+	if a.DB == nil || customerID == 0 {
+		return 0, 0
 	}
 	var row struct {
 		ID    uint
 		Epoch uint64
 	}
 	a.DB.Raw("SELECT id, session_epoch AS epoch FROM customers WHERE id = ?", customerID).Scan(&row)
-	if row.ID == 0 {
-		return 0
-	}
-	return row.Epoch
+	return row.ID, row.Epoch
 }
 
-// MakeCustomerSessionValue generates a signed customer cookie: {expUnix}.{customerID}.{epoch}.{sig}
-func (a *Auth) MakeCustomerSessionValue(exp int64, customerID uint) string {
-	expStr := strconv.FormatInt(exp, 10)
-	cidStr := strconv.FormatUint(uint64(customerID), 10)
-	epochStr := strconv.FormatUint(a.customerSessionEpoch(customerID), 10)
-	payload := expStr + "." + cidStr + "." + epochStr
-	mac := hmac.New(sha256.New, a.hmacKey("customer"))
-	_, _ = mac.Write([]byte(payload))
-	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	return payload + "." + sig
+// CreateCustomerSession mints a signed customer cookie value and records the
+// session server-side so it can be revoked on logout.
+func (a *Auth) CreateCustomerSession(exp int64, customerID uint) (string, error) {
+	if a.DB == nil {
+		return "", fmt.Errorf("database unavailable")
+	}
+	id, epoch := a.customerIdentity(customerID)
+	if id == 0 {
+		return "", fmt.Errorf("customer not found")
+	}
+	sid, err := newSessionID()
+	if err != nil {
+		return "", err
+	}
+	if err := a.insertSession(sid, "customer", customerID, exp); err != nil {
+		return "", err
+	}
+	payload := strconv.FormatInt(exp, 10) + "." + strconv.FormatUint(uint64(customerID), 10) + "." + strconv.FormatUint(epoch, 10) + "." + sid
+	return a.signSession("customer", payload), nil
 }
 
 // ParseCustomerSession parses and validates the customer session cookie, returns (customerID, valid).
@@ -197,22 +312,13 @@ func (a *Auth) ParseCustomerSession(r *http.Request) (customerID uint, valid boo
 	if err != nil {
 		return 0, false
 	}
-	lastDot := strings.LastIndex(c.Value, ".")
-	if lastDot < 0 {
-		return 0, false
-	}
-	payload := c.Value[:lastDot]
-	gotSig := c.Value[lastDot+1:]
-
-	mac := hmac.New(sha256.New, a.hmacKey("customer"))
-	_, _ = mac.Write([]byte(payload))
-	wantSig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	if subtle.ConstantTimeCompare([]byte(gotSig), []byte(wantSig)) != 1 {
+	payload, ok := a.verifySessionSignature("customer", c.Value)
+	if !ok {
 		return 0, false
 	}
 
 	parts := strings.Split(payload, ".")
-	if len(parts) != 3 {
+	if len(parts) != 4 {
 		return 0, false
 	}
 	expUnix, err := strconv.ParseInt(parts[0], 10, 64)
@@ -227,10 +333,60 @@ func (a *Auth) ParseCustomerSession(r *http.Request) (customerID uint, valid boo
 	if err != nil {
 		return 0, false
 	}
-	if a.DB != nil && a.customerSessionEpoch(uint(cid)) != epoch {
+	sid := parts[3]
+	if !validSessionID(sid) {
 		return 0, false
 	}
+	if a.DB != nil {
+		if id, curEpoch := a.customerIdentity(uint(cid)); id == 0 || curEpoch != epoch {
+			return 0, false
+		}
+		if !a.sessionActive(sid, "customer", uint(cid)) {
+			return 0, false
+		}
+	}
 	return uint(cid), true
+}
+
+// RevokeCustomerSession revokes the server-side session referenced by the
+// request's customer cookie. Missing cookie, bad signature, or nil DB are
+// silent no-ops.
+func (a *Auth) RevokeCustomerSession(r *http.Request) {
+	a.revokeSessionFromCookie(r, "hive_customer_session", "customer")
+}
+
+// RevokeAllCustomerSessions deletes every server-side session for customerID.
+func (a *Auth) RevokeAllCustomerSessions(customerID uint) error {
+	if a.DB == nil {
+		return fmt.Errorf("database unavailable")
+	}
+	return a.DB.Exec("DELETE FROM auth_sessions WHERE subject_type = ? AND subject_id = ?", "customer", customerID).Error
+}
+
+// revokeSessionFromCookie marks the session referenced by the named cookie as
+// revoked. Only the HMAC signature is required to be valid; the payload may be
+// expired because logout should still revoke a stale cookie's session row.
+func (a *Auth) revokeSessionFromCookie(r *http.Request, cookieName, subjectType string) {
+	if a.DB == nil || a.Config.AdminSessionSecret == "" {
+		return
+	}
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return
+	}
+	payload, ok := a.verifySessionSignature(subjectType, c.Value)
+	if !ok {
+		return
+	}
+	parts := strings.Split(payload, ".")
+	if len(parts) < 2 {
+		return
+	}
+	sid := parts[len(parts)-1]
+	if !validSessionID(sid) {
+		return
+	}
+	a.DB.Exec("UPDATE auth_sessions SET revoked_at = NOW() WHERE id = ? AND subject_type = ? AND revoked_at IS NULL", sid, subjectType)
 }
 
 // RequireDeviceAuth verifies a per-device credential and binds it to the MAC.

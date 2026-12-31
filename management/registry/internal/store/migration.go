@@ -834,6 +834,22 @@ CREATE TABLE IF NOT EXISTS subscription_group_relays (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='订阅组中转节点';
 `,
 	},
+	{
+		version: 46,
+		desc:    "server-side auth sessions for cookie revocation",
+		up: `
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id VARCHAR(64) NOT NULL PRIMARY KEY,
+  subject_type ENUM('admin','customer') NOT NULL,
+  subject_id BIGINT UNSIGNED NOT NULL,
+  expires_at DATETIME NOT NULL,
+  revoked_at DATETIME NULL DEFAULT NULL,
+  created_at DATETIME NOT NULL,
+  KEY idx_auth_sessions_subject (subject_type, subject_id),
+  KEY idx_auth_sessions_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='认证会话表（服务端撤销）';
+`,
+	},
 }
 
 // RunMigrations runs all pending migrations in order.

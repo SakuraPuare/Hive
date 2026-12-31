@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -303,6 +304,11 @@ func (h *Handler) HandleDeleteCustomer(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
 	}
+	if cid, err := strconv.ParseUint(id, 10, 64); err == nil && cid > 0 {
+		if err := h.Auth.RevokeAllCustomerSessions(uint(cid)); err != nil {
+			log.Printf("revoke customer sessions for deleted customer %d: %v", cid, err)
+		}
+	}
 
 	actor, _, _ := h.Auth.ParseSession(r)
 	store.WriteAuditLog(h.DB, actor, "customer_delete", "id: "+id, getClientIP(r))
@@ -476,6 +482,11 @@ func (h *Handler) HandleResetCustomerPassword(w http.ResponseWriter, r *http.Req
 	if err := h.DB.Exec("UPDATE customers SET password_hash = ?, session_epoch = session_epoch + 1, updated_at = ? WHERE id = ?", string(hash), now, id).Error; err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "db: "+err.Error())
 		return
+	}
+	if cid, err := strconv.ParseUint(id, 10, 64); err == nil && cid > 0 {
+		if err := h.Auth.RevokeAllCustomerSessions(uint(cid)); err != nil {
+			log.Printf("revoke customer sessions for password reset %d: %v", cid, err)
+		}
 	}
 
 	actor, _, _ := h.Auth.ParseSession(r)

@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math/big"
 	"net/http"
 	"strings"
@@ -146,6 +147,7 @@ func (h *Handler) HandleResetPassword(w http.ResponseWriter, r *http.Request) {
 
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 	valid := false
+	var resetCID uint
 	err := h.DB.Transaction(func(tx *gorm.DB) error {
 		var cid uint
 		if err := tx.Raw("SELECT id FROM customers WHERE email = ? FOR UPDATE", req.Email).Scan(&cid).Error; err != nil {
@@ -181,6 +183,7 @@ func (h *Handler) HandleResetPassword(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		valid = true
+		resetCID = cid
 		return nil
 	})
 	if err != nil {
@@ -190,6 +193,9 @@ func (h *Handler) HandleResetPassword(w http.ResponseWriter, r *http.Request) {
 	if !valid {
 		h.jsonErr(w, 400, "验证码无效或已过期")
 		return
+	}
+	if err := h.Auth.RevokeAllCustomerSessions(resetCID); err != nil {
+		log.Printf("revoke customer sessions after password reset %d: %v", resetCID, err)
 	}
 
 	h.jsonOK(w, map[string]string{"message": "密码重置成功"})

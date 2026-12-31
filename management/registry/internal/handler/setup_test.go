@@ -117,6 +117,7 @@ func resetDB(t *testing.T) {
 	t.Helper()
 	testDB.Exec("SET FOREIGN_KEY_CHECKS = 0")
 	for _, table := range []string{
+		"auth_sessions",
 		"relay_nodes", "relay_subscription",
 		"subscription_online_devices", "node_traffic_counters", "node_accounting_state", "server_credentials", "device_credentials", "order_fulfillments", "referrals", "ota_assignments", "ota_rollouts", "node_commands", "easytier_allocations",
 		"ticket_replies", "tickets", "traffic_logs", "customer_subscriptions",
@@ -146,17 +147,25 @@ func resetDB(t *testing.T) {
 
 func adminCookie() *http.Cookie {
 	exp := time.Now().Add(testCfg.AdminSessionTTL).Unix()
+	value, err := testAuth.CreateAdminSession(exp, "admin", "superadmin")
+	if err != nil {
+		log.Printf("adminCookie: %v", err)
+	}
 	return &http.Cookie{
 		Name:  testCfg.AdminCookieName,
-		Value: testAuth.MakeSessionValue(exp, "admin", "superadmin"),
+		Value: value,
 	}
 }
 
 func userCookieWithRole(username, role string) *http.Cookie {
 	exp := time.Now().Add(testCfg.AdminSessionTTL).Unix()
+	value, err := testAuth.CreateAdminSession(exp, username, role)
+	if err != nil {
+		log.Printf("userCookieWithRole(%s): %v", username, err)
+	}
 	return &http.Cookie{
 		Name:  testCfg.AdminCookieName,
-		Value: testAuth.MakeSessionValue(exp, username, role),
+		Value: value,
 	}
 }
 
@@ -295,17 +304,25 @@ func insertTestPlan(t *testing.T, name string) uint {
 
 func customerCookie(customerID uint) *http.Cookie {
 	exp := time.Now().Add(7 * 24 * time.Hour).Unix()
+	value, err := testAuth.CreateCustomerSession(exp, customerID)
+	if err != nil {
+		log.Printf("customerCookie(%d): %v", customerID, err)
+	}
 	return &http.Cookie{
 		Name:  "hive_customer_session",
-		Value: testAuth.MakeCustomerSessionValue(exp, customerID),
+		Value: value,
 	}
 }
 
 func expiredCustomerCookie(customerID uint) *http.Cookie {
 	exp := time.Now().Add(-1 * time.Hour).Unix()
+	value, err := testAuth.CreateCustomerSession(exp, customerID)
+	if err != nil {
+		log.Printf("expiredCustomerCookie(%d): %v", customerID, err)
+	}
 	return &http.Cookie{
 		Name:  "hive_customer_session",
-		Value: testAuth.MakeCustomerSessionValue(exp, customerID),
+		Value: value,
 	}
 }
 

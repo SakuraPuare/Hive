@@ -410,7 +410,11 @@ func (h *Handler) HandlePortalLogin(w http.ResponseWriter, r *http.Request) {
 
 	// 签发 cookie，有效期 7 天
 	exp := time.Now().UTC().Add(7 * 24 * time.Hour).Unix()
-	token := h.Auth.MakeCustomerSessionValue(exp, c.ID)
+	token, err := h.Auth.CreateCustomerSession(exp, c.ID)
+	if err != nil {
+		h.jsonErr(w, http.StatusInternalServerError, "create session: "+err.Error())
+		return
+	}
 
 	secure := isSecureRequest(r)
 	http.SetCookie(w, &http.Cookie{
@@ -437,6 +441,7 @@ func (h *Handler) HandlePortalLogin(w http.ResponseWriter, r *http.Request) {
 // @Success      200 {object} StatusResponse
 // @Router       /portal/logout [post]
 func (h *Handler) HandlePortalLogout(w http.ResponseWriter, r *http.Request) {
+	h.Auth.RevokeCustomerSession(r)
 	secure := isSecureRequest(r)
 	http.SetCookie(w, &http.Cookie{
 		Name:     "hive_customer_session",
