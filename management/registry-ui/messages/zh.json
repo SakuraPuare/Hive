@@ -74,7 +74,8 @@
     "hidePassword": "隐藏密码",
     "pageTitle": "登录",
     "loginSuccess": "登录成功",
-    "skipToLoginForm": "跳到登录表单"
+    "skipToLoginForm": "跳到登录表单",
+    "docsLink": "使用文档"
   },
   "nav": {
     "dashboard": "概览",
@@ -1030,6 +1031,8 @@
     "navAccount": "账户",
     "navAnnouncements": "公告",
     "navDevices": "我的设备",
+    "navDocs": "文档",
+    "docsLink": "使用文档",
     "devicesTitle": "我的设备",
     "deviceAddresses": "设备地址",
     "devicesDesc": "查看并管理你名下认领的设备，可下发重启等远程命令。",
@@ -1236,6 +1239,8 @@
     "colCommission": "佣金",
     "colRefStatus": "状态",
     "colRefDate": "时间",
+    "columnsLabel": "列显示",
+    "toggleColumnsLabel": "显示/隐藏列",
     "noReferrals": "暂无邀请记录。",
     "refStatusPending": "待结算",
     "refStatusSettled": "已结算",

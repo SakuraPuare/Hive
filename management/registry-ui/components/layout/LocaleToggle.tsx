@@ -56,7 +56,7 @@ export function LocaleToggle({ groupLabel = 'Language', size = 'sm', className }
     <div
       role="radiogroup"
       aria-label={groupLabel}
-      className={cn('flex items-center gap-0.5 rounded-full bg-md-surface-container-high p-1', className)}
+      className={cn('flex shrink-0 items-center gap-0.5 rounded-full bg-md-surface-container-high p-1', className)}
     >
       {LOCALES.map((l, i) => {
         const checked = locale === l.value;
@@ -72,7 +72,7 @@ export function LocaleToggle({ groupLabel = 'Language', size = 'sm', className }
             onClick={() => setLocale(l.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              'state-layer flex items-center justify-center rounded-full text-xs font-500 transition-colors',
+              'state-layer flex shrink-0 items-center justify-center whitespace-nowrap rounded-full text-xs font-500 transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-1 focus-visible:ring-offset-md-surface-container-high',
               size === 'lg' ? 'min-h-12 min-w-12 px-4' : 'px-3 py-1',
               checked

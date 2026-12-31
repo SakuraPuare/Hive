@@ -341,6 +341,14 @@ export default function PortalReferralPage() {
           loading={loading}
           getRowId={(r) => String(r.id)}
           ariaLabel={t('referralRecords')}
+          columnsLabel={t('columnsLabel')}
+          toggleColumnsLabel={t('toggleColumnsLabel')}
+          columnLabels={{
+            referee_nickname: t('colReferee'),
+            commission: t('colCommission'),
+            status: t('colRefStatus'),
+            created_at: t('colRefDate'),
+          }}
           manualPagination
           pageIndex={statusFilter !== 'all' ? 0 : page - 1}
           pageCount={statusFilter !== 'all' ? 1 : totalPages}

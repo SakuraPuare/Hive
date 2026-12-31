@@ -7,7 +7,7 @@ import { getErrorMessage } from '@/lib/i18n';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Globe, ArrowRight } from 'lucide-react';
+import { Globe, ArrowRight, BookOpen } from 'lucide-react';
 
 export default function PortalLoginPage() {
   const t = useTranslations('portal');
@@ -247,6 +247,19 @@ export default function PortalLoginPage() {
               </div>
             </div>
           </form>
+
+          <div
+            className="mt-6 flex justify-center animate-slide-up"
+            style={{ animationDelay: '200ms' }}
+          >
+            <Link
+              href="/docs"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-500 text-md-on-surface-variant transition-colors hover:text-md-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              {t('docsLink')}
+            </Link>
+          </div>
         </div>
       </main>
     </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { z } from 'zod';
 import { AdminService } from '@/src/generated/client';
 import type { handler_AdminLoginRequest } from '@/src/generated/client';
@@ -11,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/router';
-import { AlertCircle, LogIn } from 'lucide-react';
+import { AlertCircle, LogIn, BookOpen } from 'lucide-react';
 
 // Client-side validation schema with real min(1) constraints.
 // The generated handlerAdminLoginRequestSchema uses .optional() fields and
@@ -176,6 +177,15 @@ export default function Login() {
                 </Button>
               </div>
             </form>
+            <div className="mt-5 flex justify-center">
+              <Link
+                href="/docs"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-500 text-md-on-surface-variant transition-colors hover:text-md-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                {t('docsLink')}
+              </Link>
+            </div>
           </main>
         </div>
       </div>

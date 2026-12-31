@@ -43,6 +43,9 @@ describe('PortalLayout', () => {
     expect(ordersLinks.length).toBeGreaterThanOrEqual(1);
     const ticketsLinks = screen.getAllByText('portal.navTickets');
     expect(ticketsLinks.length).toBeGreaterThanOrEqual(1);
+    const docsLinks = screen.getAllByText('portal.navDocs');
+    expect(docsLinks.length).toBeGreaterThanOrEqual(1);
+    expect(docsLinks[0].closest('a')).toHaveAttribute('href', '/docs');
   });
 
   it('shows customer nickname in user dropdown', () => {
@@ -114,6 +117,8 @@ describe('PortalLayout', () => {
     // Mobile nav should now be visible — desktop + mobile nav items
     const allDashboardLinks = screen.getAllByText('portal.navDashboard');
     expect(allDashboardLinks.length).toBeGreaterThanOrEqual(2);
+    const allDocsLinks = screen.getAllByText('portal.navDocs');
+    expect(allDocsLinks.length).toBeGreaterThanOrEqual(2);
 
     // Hamburger now reflects expanded state
     expect(screen.getByLabelText('portal.closeMenu')).toBeInTheDocument();
@@ -145,6 +150,16 @@ describe('PortalLayout', () => {
     const ticketsLinks = screen.getAllByText('portal.navTickets');
     const desktopLink = ticketsLinks[0].closest('a');
     expect(desktopLink?.className).toContain('bg-md-secondary-container');
+  });
+
+  it('highlights active docs nav item', () => {
+    mockRouter.pathname = '/docs/getting-started';
+    render(<PortalLayout><div /></PortalLayout>);
+
+    const docsLinks = screen.getAllByText('portal.navDocs');
+    const desktopLink = docsLinks[0].closest('a');
+    expect(desktopLink?.className).toContain('bg-md-secondary-container');
+    expect(desktopLink).toHaveAttribute('aria-current', 'page');
   });
 
   it('highlights active nav for nested paths', () => {

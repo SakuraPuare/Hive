@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useTranslations } from 'next-intl';
-import { Menu, X, LayoutDashboard, Package, MessageSquare, ShoppingCart, LogOut, ChevronDown, Globe, Gift, Megaphone, User, Router as RouterIcon } from 'lucide-react';
+import { Menu, X, LayoutDashboard, Package, MessageSquare, ShoppingCart, LogOut, ChevronDown, Globe, Gift, Megaphone, User, Router as RouterIcon, BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { ThemeColorPicker } from '@/components/layout/ThemeColorPicker';
@@ -50,6 +50,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
     { href: '/portal/tickets', label: t('navTickets'), icon: MessageSquare },
     { href: '/portal/referral', label: t('navReferral'), icon: Gift },
     { href: '/portal/announcements', label: t('navAnnouncements'), icon: Megaphone },
+    { href: '/docs', label: t('navDocs'), icon: BookOpen },
   ];
 
   const isActive = (href: string) =>
@@ -118,29 +119,29 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
 
       {/* Top navbar */}
       <header className="sticky top-0 z-50 border-b border-md-outline-variant bg-md-surface/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl xl:max-w-7xl items-center justify-between px-4 md:px-6">
           {/* Logo + desktop nav */}
-          <div className="flex items-center gap-4 xl:gap-6">
+          <div className="flex items-center gap-3 xl:gap-4">
             <Link href="/portal/dashboard" className="state-layer flex shrink-0 items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-md-primary text-md-on-primary elevation-1">
                 <Globe className="h-[18px] w-[18px]" aria-hidden="true" />
               </div>
               <span className="font-display text-base font-600 tracking-tight text-foreground">{t('brand')}</span>
             </Link>
-            <nav className="hidden xl:flex items-center gap-0.5" aria-label={t('brand')}>
+            <nav className="hidden xl:flex items-center" aria-label={t('brand')}>
               {navItems.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
                   href={href}
                   aria-current={isActive(href) ? 'page' : undefined}
                   className={cn(
-                    'state-layer flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-sm font-500 transition-colors',
+                    'state-layer flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-[13px] font-500 transition-colors',
                     isActive(href)
                       ? 'bg-md-secondary-container text-md-on-secondary-container'
                       : 'text-md-on-surface-variant hover:text-foreground'
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {label}
                 </Link>
               ))}
@@ -148,8 +149,8 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Right side — order mirrors admin AppLayout: locale, color, theme, user */}
-          <div className="flex items-center gap-2">
-            <div className="hidden xl:block">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="hidden shrink-0 xl:block">
               <LocaleToggle groupLabel={t('language')} />
             </div>
             <ThemeColorPicker />
@@ -172,7 +173,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
                       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-md-primary-container text-md-on-primary-container text-xs font-600">
                         {initialOf(customer.nickname, customer.email)}
                       </span>
-                      <span className="max-w-[120px] truncate">{displayName}</span>
+                      <span className="hidden max-w-[80px] truncate 2xl:inline 2xl:max-w-[120px]">{displayName}</span>
                       <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </DropdownMenuTrigger>
@@ -286,7 +287,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main id="portal-main" tabIndex={-1} className="mx-auto max-w-6xl p-4 md:p-6 lg:p-8 focus:outline-none">{children}</main>
+      <main id="portal-main" tabIndex={-1} className="mx-auto max-w-6xl xl:max-w-7xl p-4 md:p-6 lg:p-8 focus:outline-none">{children}</main>
 
       {/* Logout confirmation */}
       <Dialog open={confirmOpen} onOpenChange={(o) => { if (!isLoggingOut) setConfirmOpen(o); }}>

@@ -7,7 +7,7 @@ import { getErrorMessage } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Globe, ArrowRight, Tag, X } from 'lucide-react';
+import { Globe, ArrowRight, Tag, X, BookOpen } from 'lucide-react';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -298,6 +298,16 @@ export default function PortalRegisterPage() {
                 </div>
               </div>
             </form>
+          </div>
+
+          <div className="mt-6 flex justify-center">
+            <Link
+              href="/docs"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-500 text-md-on-surface-variant transition-colors hover:text-md-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              {t('docsLink')}
+            </Link>
           </div>
         </div>
       </main>

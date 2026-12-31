@@ -74,7 +74,8 @@
     "hidePassword": "Hide password",
     "pageTitle": "Login",
     "loginSuccess": "Logged in successfully",
-    "skipToLoginForm": "Skip to login form"
+    "skipToLoginForm": "Skip to login form",
+    "docsLink": "Documentation"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1030,6 +1031,8 @@
     "navAccount": "Account",
     "navAnnouncements": "Announcements",
     "navDevices": "My Devices",
+    "navDocs": "Docs",
+    "docsLink": "Documentation",
     "devicesTitle": "My Devices",
     "deviceAddresses": "Device addresses",
     "devicesDesc": "View and manage the devices claimed under your account, and send remote commands like reboot.",
@@ -1236,6 +1239,8 @@
     "colCommission": "Commission",
     "colRefStatus": "Status",
     "colRefDate": "Date",
+    "columnsLabel": "Columns",
+    "toggleColumnsLabel": "Toggle columns",
     "noReferrals": "No referral records yet.",
     "refStatusPending": "Pending",
     "refStatusSettled": "Settled",
