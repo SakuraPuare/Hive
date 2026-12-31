@@ -50,10 +50,12 @@ const NON_ROUTE_PREFIXES = ['#', '/api', '/c/'];
 
 describe('internal links', () => {
   it('point at pages that exist', () => {
+    // `_document.tsx` only carries metadata <link rel="icon"> tags (favicon,
+    // apple-touch-icon, manifest); those are public assets, not app routes.
     const sources = [
       ...walk(path.join(ROOT, 'components'), ['.tsx']),
       ...walk(path.join(ROOT, 'pages'), ['.tsx']),
-    ];
+    ].filter((file) => !file.endsWith(`${path.sep}_document.tsx`));
 
     const dead: string[] = [];
     for (const file of sources) {
