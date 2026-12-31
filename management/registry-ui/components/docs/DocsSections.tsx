@@ -57,7 +57,7 @@ export function DocsOverviewSection({ c }: { c: DocsContent }) {
     <DocsSection id="overview" number={s.number} title={s.title} lead={s.lead}>
       <div className="space-y-3">
         <DocsSubheading>{s.flowTitle}</DocsSubheading>
-        <DiagramFrame minWidth="900px">
+        <DiagramFrame minWidth="720px">
           <FlowDiagram steps={s.flow} ariaLabel={s.flowAriaLabel} className="text-md-on-surface" />
         </DiagramFrame>
         <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{s.flowCaption}</p>

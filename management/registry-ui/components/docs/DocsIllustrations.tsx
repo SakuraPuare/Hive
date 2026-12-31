@@ -138,9 +138,9 @@ interface FlowDiagramProps {
  */
 export function FlowDiagram({ steps, ariaLabel, className }: FlowDiagramProps) {
   const items = steps.slice(0, 6);
-  const nodeW = 164;
-  const gap = 24;
-  const startX = 16;
+  const nodeW = 120;
+  const gap = 12;
+  const startX = 12;
   const width = startX * 2 + items.length * nodeW + (items.length - 1) * gap;
   return (
     <svg
