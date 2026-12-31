@@ -53,13 +53,14 @@ function collectStrings(value: unknown, out: string[] = []): string[] {
 }
 
 describe('DocsPage', () => {
-  it('renders a single h1 and every guide section with its desktop/mobile anchor', () => {
+  it('renders one h1 and exactly the eight guide sections, each reachable from both TOCs', () => {
     const { container } = renderDocs();
 
     const h1s = screen.getAllByRole('heading', { level: 1 });
     expect(h1s).toHaveLength(1);
     expect(h1s[0]).toHaveTextContent(zh.hero.title);
 
+    expect(zh.toc).toHaveLength(8);
     for (const item of zh.toc) {
       const section = container.querySelector<HTMLElement>(`#${item.id}`);
       expect(section).not.toBeNull();
@@ -72,6 +73,35 @@ describe('DocsPage', () => {
       'href',
       '#docs-main',
     );
+  });
+
+  it('splits the guide into Path A and Path B cards that jump to their sections', () => {
+    renderDocs();
+
+    expect(screen.getByText(zh.overview.paths.a.title)).toBeInTheDocument();
+    expect(screen.getByText(zh.overview.paths.b.title)).toBeInTheDocument();
+
+    const pathALink = screen.getByRole('link', { name: zh.overview.paths.a.cta });
+    expect(pathALink).toHaveAttribute('href', '#subscription');
+    const pathBLink = screen.getByRole('link', { name: zh.overview.paths.b.cta });
+    expect(pathBLink).toHaveAttribute('href', '#devices');
+
+    // Path badges appear on the overview cards, both TOCs and the tagged FAQ rows.
+    expect(screen.getAllByText(zh.paths.aLabel).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText(zh.paths.bLabel).length).toBeGreaterThanOrEqual(3);
+
+    expect(screen.getByText(zh.overview.flowFork.label)).toBeInTheDocument();
+    expect(screen.getByText(zh.overview.flowFork.a)).toBeInTheDocument();
+    expect(screen.getByText(zh.overview.flowFork.b)).toBeInTheDocument();
+
+    expect(screen.getAllByText(zh.subscription.title)).toHaveLength(1);
+    expect(screen.getAllByText(zh.devices.title)).toHaveLength(1);
+
+    const toc = zh.toc.filter((item) => item.path);
+    expect(toc.map((item) => [item.id, item.path])).toEqual([
+      ['subscription', 'a'],
+      ['devices', 'b'],
+    ]);
   });
 
   it('shows all four screenshots in captioned figures with fixed dimensions', () => {
@@ -116,8 +146,13 @@ describe('DocsPage', () => {
     expect(screen.getByText(zh.subscription.trafficBody)).toBeInTheDocument();
   });
 
-  it('lists device actions, ticket toolbar items and admin menus', () => {
+  it('lists Path A client steps, Path B device actions and ticket toolbar items', () => {
     const { container } = renderDocs();
+
+    for (const step of zh.subscription.steps) {
+      expect(screen.getAllByText(step.title).length).toBeGreaterThanOrEqual(1);
+    }
+
     const devices = container.querySelector<HTMLElement>('#devices');
     expect(devices).not.toBeNull();
     for (const action of zh.devices.actions) {
@@ -138,19 +173,9 @@ describe('DocsPage', () => {
     for (const status of zh.tickets.statuses) {
       expect(within(tickets!).getAllByText(status.name).length).toBeGreaterThanOrEqual(1);
     }
-
-    const admin = container.querySelector<HTMLElement>('#admin');
-    expect(admin).not.toBeNull();
-    expect(within(admin!).getByRole('link', { name: zh.admin.cta })).toHaveAttribute(
-      'href',
-      '/login',
-    );
-    for (const menu of zh.admin.menu) {
-      expect(within(admin!).getAllByText(menu).length).toBeGreaterThanOrEqual(1);
-    }
   });
 
-  it('renders the FAQ as native, collapsed details elements with keyboard-accessible summaries', () => {
+  it('renders the FAQ as native, collapsed details elements and tags path-specific questions', () => {
     const { container } = renderDocs();
     const details = Array.from(container.querySelectorAll('details'));
     expect(details).toHaveLength(zh.faq.items.length);
@@ -163,14 +188,31 @@ describe('DocsPage', () => {
       expect(summary).toHaveTextContent(zh.faq.items[i].question);
       expect(node).toHaveTextContent(zh.faq.items[i].answer);
     });
+
+    const tagged = zh.faq.items.filter((item) => item.path);
+    expect(tagged.map((item) => item.path).sort()).toEqual(['a', 'a', 'b', 'b', 'b', 'b']);
+    const faq = container.querySelector<HTMLElement>('#faq');
+    expect(faq).not.toBeNull();
+    expect(within(faq!).getAllByText(zh.paths.aLabel).length).toBeGreaterThanOrEqual(2);
+    expect(within(faq!).getAllByText(zh.paths.bLabel).length).toBeGreaterThanOrEqual(4);
   });
 
-  it('links to the customer portal, customer sign-in and admin sign-in', () => {
-    renderDocs();
-    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));
+  it('keeps every entry customer-facing — no admin console link and no admin copy', () => {
+    const { container } = renderDocs();
+
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(hrefs.filter((h) => h === '/login' || h.startsWith('/login'))).toEqual([]);
     expect(hrefs).toContain('/portal');
     expect(hrefs).toContain('/portal/login');
-    expect(hrefs).toContain('/login');
+    expect(screen.queryByRole('link', { name: /管理端|Admin/ })).not.toBeInTheDocument();
+
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/管理端|管理员/);
+    expect(text).not.toMatch(/\badmin(?:istrator)?\b/i);
+    // No section/document meta copy about being public or requiring no sign-in.
+    expect(text).not.toContain('公开文档');
+    expect(text).not.toContain('无需登录');
+    expect(container.querySelector('#admin')).toBeNull();
   });
 
   it('switches the whole guide to English and back via the locale toggle', async () => {
@@ -191,34 +233,55 @@ describe('DocsPage', () => {
     for (const item of en.toc) {
       const section = container.querySelector<HTMLElement>(`#${item.id}`);
       expect(section).not.toBeNull();
-      expect(within(section!).getByRole('heading', { level: 2 })).toHaveTextContent(item.label);
+      const heading = within(section!).getByRole('heading', { level: 2 }).textContent ?? '';
+      expect(heading.toLowerCase()).toContain(item.label.toLowerCase());
     }
     expect(screen.getByAltText(en.start.screenshots.login.alt)).toBeInTheDocument();
     expect(screen.getByAltText(en.devices.screenshot.alt)).toBeInTheDocument();
     expect(screen.getByText(en.plans.paymentBody)).toBeInTheDocument();
     expect(screen.getByText(en.subscription.directions[1].clashPath)).toBeInTheDocument();
-    expect(screen.getByText(en.admin.cta)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: en.overview.paths.a.cta })).toHaveAttribute(
+      'href',
+      '#subscription',
+    );
+    expect(screen.getByRole('link', { name: en.overview.paths.b.cta })).toHaveAttribute(
+      'href',
+      '#devices',
+    );
+    expect(screen.getAllByText(en.paths.aLabel).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText(en.paths.bLabel).length).toBeGreaterThanOrEqual(3);
+
     const details = container.querySelectorAll('details');
     expect(details).toHaveLength(en.faq.items.length);
     expect(details[0].querySelector('summary')).toHaveTextContent(en.faq.items[0].question);
+
+    const enText = container.textContent ?? '';
+    expect(enText).not.toMatch(/public docs|no sign-in required/i);
+    expect(enText).not.toMatch(/\badmin(?:istrator)?\b/i);
+    const enHrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href') ?? '');
+    expect(enHrefs.filter((h) => h === '/login' || h.startsWith('/login'))).toEqual([]);
 
     await user.click(screen.getByRole('radio', { name: '中文' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(zh.hero.title);
   });
 
-  it('has complete bilingual copy in the content data', () => {
+  it('has complete bilingual copy and matching path tags in the content data', () => {
     expect(zh.hero.title).toBe('Hive 使用指南');
     expect(en.hero.title).toBe('Hive User Guide');
-    expect(en.toc).toHaveLength(zh.toc.length);
+    expect(zh.toc).toHaveLength(8);
+    expect(en.toc).toHaveLength(8);
     expect(en.toc.map((t) => t.id)).toEqual(zh.toc.map((t) => t.id));
+    expect(en.toc.map((t) => t.path ?? null)).toEqual(zh.toc.map((t) => t.path ?? null));
     expect(zh.faq.items.length).toBeGreaterThanOrEqual(7);
     expect(en.faq.items).toHaveLength(zh.faq.items.length);
+    expect(en.faq.items.map((i) => i.path ?? null)).toEqual(zh.faq.items.map((i) => i.path ?? null));
+    expect(en.overview.paths.a.href).toBe(zh.overview.paths.a.href);
+    expect(en.overview.paths.b.href).toBe(zh.overview.paths.b.href);
 
     const zhStrings = collectStrings(zh);
     const enStrings = collectStrings(en);
     expect(zhStrings.length).toBeGreaterThan(100);
     expect(enStrings).toHaveLength(zhStrings.length);
-
     expect(zhStrings.filter((s) => s.trim().length === 0)).toEqual([]);
     expect(enStrings.filter((s) => s.trim().length === 0)).toEqual([]);
 
@@ -229,10 +292,22 @@ describe('DocsPage', () => {
       expect(en.faq.items[i].question).not.toBe(item.question);
       expect(en.faq.items[i].answer).not.toBe(item.answer);
     });
+    expect(en.overview.paths.a.title).not.toBe(zh.overview.paths.a.title);
+    expect(en.overview.paths.b.desc).not.toBe(zh.overview.paths.b.desc);
     expect(en.start.screenshots.login.alt).not.toBe(zh.start.screenshots.login.alt);
     expect(en.devices.screenshot.caption).not.toBe(zh.devices.screenshot.caption);
     expect(en.plans.renewalRules[0]).not.toBe(zh.plans.renewalRules[0]);
     expect(en.devices.actions[0].title).not.toBe(zh.devices.actions[0].title);
     expect(en.tickets.statuses[0].name).not.toBe(zh.tickets.statuses[0].name);
+    expect(en.subscription.title).not.toBe(zh.subscription.title);
+    expect(en.devices.title).not.toBe(zh.devices.title);
+
+    // Admin-facing copy must not exist in either locale's data.
+    const joined = `${zhStrings.join(' ')} ${enStrings.join(' ')}`;
+    expect(joined).not.toMatch(/管理端|管理员/);
+    expect(joined).not.toMatch(/\badmin(?:istrator)?\b/i);
+    expect(joined).not.toContain('公开文档');
+    expect(joined).not.toContain('无需登录');
+    expect(joined).not.toMatch(/public docs|no sign-in required/i);
   });
 });

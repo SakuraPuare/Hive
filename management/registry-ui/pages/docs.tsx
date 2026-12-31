@@ -1,7 +1,7 @@
 import React from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
-import { ArrowRight, Check, Hexagon, LogIn } from 'lucide-react';
+import { ArrowRight, Hexagon, LogIn } from 'lucide-react';
 import { useLocale } from '@/lib/locale';
 import { DOCS_CONTENT } from '@/lib/docs-content';
 import { LocaleToggle } from '@/components/layout/LocaleToggle';
@@ -10,9 +10,9 @@ import { ThemeColorPicker } from '@/components/layout/ThemeColorPicker';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { HeroNetworkIllustration } from '@/components/docs/DocsIllustrations';
+import { DocsPathBadge } from '@/components/docs/DocsPrimitives';
 import {
   DocsAccountSection,
-  DocsAdminSection,
   DocsDevicesSection,
   DocsFaqSection,
   DocsOverviewSection,
@@ -69,7 +69,7 @@ export default function DocsPage() {
               </span>
             </Link>
             <span className="hidden h-5 w-px bg-md-outline-variant sm:block" aria-hidden="true" />
-            <span className="min-w-0 truncate text-sm font-500 text-md-on-surface-variant">
+            <span className="hidden min-w-0 truncate text-sm font-500 text-md-on-surface-variant sm:inline">
               {t.header.pageName}
             </span>
 
@@ -79,25 +79,19 @@ export default function DocsPage() {
               <ThemeToggle />
             </div>
 
-            <div className="flex w-full items-center gap-2 md:w-auto">
+            <div className="flex w-full items-center justify-between gap-2 md:w-auto">
+              <span className="min-w-0 truncate text-xs font-500 text-md-on-surface-variant sm:hidden">
+                {t.header.pageName}
+              </span>
               <Link
                 href="/portal/login"
                 className={cn(
                   buttonVariants({ variant: 'default', size: 'sm' }),
-                  'flex-1 rounded-full md:flex-none',
+                  'rounded-full',
                 )}
               >
                 <LogIn className="size-4" aria-hidden="true" />
                 {t.header.customerLogin}
-              </Link>
-              <Link
-                href="/login"
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'flex-1 rounded-full md:flex-none',
-                )}
-              >
-                {t.header.adminLogin}
               </Link>
             </div>
           </div>
@@ -108,11 +102,7 @@ export default function DocsPage() {
           <section className="relative overflow-hidden border-b border-md-outline-variant bg-md-surface-container-low">
             <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 md:px-6 md:py-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-10 lg:py-16">
               <div className="min-w-0">
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-md-secondary-container px-3 py-1 text-xs font-500 text-md-on-secondary-container">
-                  <span className="size-1.5 rounded-full bg-md-primary" aria-hidden="true" />
-                  {t.hero.badge}
-                </p>
-                <h1 className="mt-4 font-display text-3xl font-700 tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                <h1 className="font-display text-3xl font-700 tracking-tight text-foreground sm:text-4xl lg:text-5xl">
                   {t.hero.title}
                 </h1>
                 <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -126,17 +116,9 @@ export default function DocsPage() {
                     </Link>
                   </Button>
                   <Button asChild variant="outline" size="lg" className="rounded-full">
-                    <Link href="/login">{t.hero.adminCta}</Link>
+                    <Link href="/portal/login">{t.hero.loginCta}</Link>
                   </Button>
                 </div>
-                <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-md-on-surface-variant">
-                  {t.hero.highlights.map((item) => (
-                    <li key={item} className="flex items-center gap-1.5">
-                      <Check className="size-4 shrink-0 text-md-primary" aria-hidden="true" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
               </div>
               <div className="relative min-w-0">
                 <HeroNetworkIllustration
@@ -158,11 +140,17 @@ export default function DocsPage() {
                   <a
                     key={item.id}
                     href={`#${item.id}`}
-                    className="snap-start whitespace-nowrap rounded-full border border-md-outline-variant bg-md-surface-container-low px-3 py-1.5 text-xs font-500 text-md-on-surface-variant transition-colors hover:border-md-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
+                    className="flex snap-start items-center gap-1.5 whitespace-nowrap rounded-full border border-md-outline-variant bg-md-surface-container-low px-3 py-1.5 text-xs font-500 text-md-on-surface-variant transition-colors hover:border-md-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
                   >
-                    <span className="mr-1 tabular-nums text-muted-foreground">
+                    <span className="tabular-nums text-muted-foreground">
                       {String(i + 1).padStart(2, '0')}
                     </span>
+                    {item.path && (
+                      <DocsPathBadge
+                        pathKey={item.path}
+                        label={item.path === 'a' ? t.paths.aLabel : t.paths.bLabel}
+                      />
+                    )}
                     {item.label}
                   </a>
                 ))}
@@ -186,12 +174,18 @@ export default function DocsPage() {
                       <li key={item.id}>
                         <a
                           href={`#${item.id}`}
-                          className="block border-l-2 border-transparent py-1.5 pl-3 text-sm leading-snug text-md-on-surface-variant transition-colors hover:border-md-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
+                          className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-l-2 border-transparent py-1.5 pl-3 text-sm leading-snug text-md-on-surface-variant transition-colors hover:border-md-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary"
                         >
-                          <span className="mr-1.5 text-xs tabular-nums text-muted-foreground">
+                          <span className="text-xs tabular-nums text-muted-foreground">
                             {String(i + 1).padStart(2, '0')}
                           </span>
-                          {item.label}
+                          {item.path && (
+                            <DocsPathBadge
+                              pathKey={item.path}
+                              label={item.path === 'a' ? t.paths.aLabel : t.paths.bLabel}
+                            />
+                          )}
+                          <span className="min-w-0">{item.label}</span>
                         </a>
                       </li>
                     ))}
@@ -208,7 +202,6 @@ export default function DocsPage() {
                 <DocsTicketsSection c={t} />
                 <DocsAccountSection c={t} />
                 <DocsFaqSection c={t} />
-                <DocsAdminSection c={t} />
               </div>
             </div>
           </div>

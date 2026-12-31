@@ -56,6 +56,31 @@ export function DocsSubheading({
   );
 }
 
+/** Small pill marking the two usage paths (Path A / Path B). */
+export function DocsPathBadge({
+  pathKey,
+  label,
+  className,
+}: {
+  pathKey: 'a' | 'b';
+  label: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-600 leading-4',
+        pathKey === 'a'
+          ? 'bg-md-primary-container text-md-on-primary-container'
+          : 'bg-md-secondary-container text-md-on-secondary-container',
+        className,
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
 /** Inline code chip for URLs, paths and API tokens. */
 export function DocsCode({ children }: { children: React.ReactNode }) {
   return (

@@ -1,13 +1,20 @@
 import React from 'react';
-import Link from 'next/link';
-import { Check, ChevronDown, ShieldAlert } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import type { DocsContent } from '@/lib/docs-content';
+import {
+  ArrowDown,
+  Check,
+  ChevronDown,
+  MonitorSmartphone,
+  Router,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { buttonVariants } from '@/components/ui/button';
+import type { DocsContent, DocsPathKey } from '@/lib/docs-content';
 import {
   DocsCallout,
   DocsCode,
   DocsFigure,
   DocsInfoCard,
+  DocsPathBadge,
   DocsSection,
   DocsSteps,
   DocsSubheading,
@@ -53,13 +60,81 @@ function DiagramFrame({
 
 export function DocsOverviewSection({ c }: { c: DocsContent }) {
   const s = c.overview;
+  const pathKeys: DocsPathKey[] = ['a', 'b'];
   return (
     <DocsSection id="overview" number={s.number} title={s.title} lead={s.lead}>
       <div className="space-y-3">
+        <DocsSubheading>{s.pathsTitle}</DocsSubheading>
+        <div className="grid gap-4 md:grid-cols-2">
+          {pathKeys.map((key) => {
+            const card = s.paths[key];
+            const Icon = key === 'a' ? MonitorSmartphone : Router;
+            return (
+              <article
+                key={key}
+                className="elevation-1 flex min-w-0 flex-col rounded-2xl border border-md-outline-variant bg-card p-4 sm:p-5"
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'flex size-9 shrink-0 items-center justify-center rounded-2xl',
+                      key === 'a'
+                        ? 'bg-md-primary-container text-md-on-primary-container'
+                        : 'bg-md-secondary-container text-md-on-secondary-container',
+                    )}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <DocsPathBadge pathKey={key} label={card.label} />
+                </div>
+                <p className="mt-3 font-display text-base font-600 text-foreground sm:text-lg">
+                  {card.title}
+                </p>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{card.desc}</p>
+                <ul className="mt-3 space-y-1.5">
+                  {card.points.map((point) => (
+                    <li key={point} className="flex gap-2 text-sm leading-relaxed text-md-on-surface">
+                      <Check
+                        className="mt-0.5 size-4 shrink-0 text-md-primary"
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto pt-4">
+                  <a
+                    href={card.href}
+                    className={cn(
+                      buttonVariants({ variant: key === 'a' ? 'default' : 'secondary', size: 'sm' }),
+                      'rounded-full',
+                    )}
+                  >
+                    {card.cta}
+                    <ArrowDown className="size-4" aria-hidden="true" />
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
         <DocsSubheading>{s.flowTitle}</DocsSubheading>
-        <DiagramFrame minWidth="720px">
+        <DiagramFrame minWidth="900px">
           <FlowDiagram steps={s.flow} ariaLabel={s.flowAriaLabel} className="text-md-on-surface" />
         </DiagramFrame>
+        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          <span className="font-600 text-foreground">{s.flowFork.label}</span>
+          <span className="rounded-full bg-md-primary-container px-2.5 py-1 font-500 text-md-on-primary-container">
+            {s.flowFork.a}
+          </span>
+          <span className="rounded-full bg-md-secondary-container px-2.5 py-1 font-500 text-md-on-secondary-container">
+            {s.flowFork.b}
+          </span>
+        </div>
         <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{s.flowCaption}</p>
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {s.flow.map((step, i) => (
@@ -92,7 +167,7 @@ export function DocsOverviewSection({ c }: { c: DocsContent }) {
             >
               <span
                 aria-hidden="true"
-                className="flex size-9 items-center justify-center rounded-2xl bg-md-primary font-display text-sm font-700 tabular-nums text-md-on-primary elevation-1"
+                className="elevation-1 flex size-9 items-center justify-center rounded-2xl bg-md-primary font-display text-sm font-700 tabular-nums text-md-on-primary"
               >
                 {i + 1}
               </span>
@@ -214,7 +289,7 @@ export function DocsPlansSection({ c }: { c: DocsContent }) {
   );
 }
 
-/* ──────────────────────────── 04 Subscription ──────────────────────────── */
+/* ─────────────────────── 04 Path A: Subscription ───────────────────────── */
 
 export function DocsSubscriptionSection({ c }: { c: DocsContent }) {
   const s = c.subscription;
@@ -294,7 +369,7 @@ export function DocsSubscriptionSection({ c }: { c: DocsContent }) {
   );
 }
 
-/* ─────────────────────────────── 05 Devices ────────────────────────────── */
+/* ───────────────────── 05 Path B: Devices / Gateway ────────────────────── */
 
 export function DocsDevicesSection({ c }: { c: DocsContent }) {
   const s = c.devices;
@@ -487,10 +562,19 @@ export function DocsFaqSection({ c }: { c: DocsContent }) {
       <div className="divide-y divide-md-outline-variant overflow-hidden rounded-2xl border border-md-outline-variant bg-card">
         {s.items.map((item) => (
           <details key={item.question} className="group px-4 py-3 sm:px-5 sm:py-4">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg text-sm font-600 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:text-base [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0">{item.question}</span>
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-lg text-sm font-600 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:text-base [&::-webkit-details-marker]:hidden">
+              <span className="flex min-w-0 items-start gap-2">
+                {item.path && (
+                  <DocsPathBadge
+                    pathKey={item.path}
+                    label={item.path === 'a' ? c.paths.aLabel : c.paths.bLabel}
+                    className="mt-0.5"
+                  />
+                )}
+                <span className="min-w-0">{item.question}</span>
+              </span>
               <ChevronDown
-                className="size-5 shrink-0 text-md-on-surface-variant transition-transform group-open:rotate-180"
+                className="mt-0.5 size-5 shrink-0 text-md-on-surface-variant transition-transform group-open:rotate-180"
                 aria-hidden="true"
               />
             </summary>
@@ -500,54 +584,6 @@ export function DocsFaqSection({ c }: { c: DocsContent }) {
           </details>
         ))}
       </div>
-    </DocsSection>
-  );
-}
-
-/* ──────────────────────────────── 09 Admin ─────────────────────────────── */
-
-export function DocsAdminSection({ c }: { c: DocsContent }) {
-  const s = c.admin;
-  return (
-    <DocsSection id="admin" number={s.number} title={s.title} lead={s.lead}>
-      <div className="rounded-2xl border border-md-outline-variant bg-md-surface-container-low p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-md-primary text-md-on-primary elevation-1"
-          >
-            <ShieldAlert className="size-5" />
-          </span>
-          <p className="font-display text-base font-600 text-foreground">{s.cardTitle}</p>
-        </div>
-        <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted-foreground">{s.cardBody}</p>
-
-        <div className="mt-5 space-y-2">
-          <p className="text-xs font-600 uppercase tracking-wide text-muted-foreground">
-            {s.menuTitle}
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {s.menu.map((item) => (
-              <li
-                key={item}
-                className="rounded-full border border-md-outline-variant bg-md-surface-container-high px-3 py-1 text-xs font-500 text-md-on-surface sm:text-sm"
-              >
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="mt-5">
-          <Button asChild className="rounded-full">
-            <Link href="/login">{s.cta}</Link>
-          </Button>
-        </div>
-      </div>
-
-      <DocsCallout tone="info" title={s.noteTitle}>
-        {s.note}
-      </DocsCallout>
     </DocsSection>
   );
 }

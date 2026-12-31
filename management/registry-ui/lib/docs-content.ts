@@ -3,8 +3,11 @@ import type { Locale } from '@/lib/locale';
 /**
  * Public docs page content (`/docs`).
  *
- * Everything here is presentation copy for the static, unauthenticated user
- * guide. Both locales are typed by `DocsContent` so a missing translation is a
+ * Two user journeys share one guide:
+ *  - Path A: no Hive device — plan + subscription link + proxy client.
+ *  - Path B: owns a Hive gateway — plan + claimed device + gateway features.
+ *
+ * Both locales are typed by `DocsContent` so a missing translation is a
  * compile error rather than a silent fallback.
  */
 
@@ -16,8 +19,9 @@ export type DocsSectionId =
   | 'devices'
   | 'tickets'
   | 'account'
-  | 'faq'
-  | 'admin';
+  | 'faq';
+
+export type DocsPathKey = 'a' | 'b';
 
 export interface DocsStep {
   title: string;
@@ -32,6 +36,8 @@ export interface DocsCard {
 export interface DocsFaq {
   question: string;
   answer: string;
+  /** Present for questions specific to one usage path. */
+  path?: DocsPathKey;
 }
 
 export interface DocsScreenshot {
@@ -43,6 +49,17 @@ export interface DocsScreenshot {
 export interface DocsTocItem {
   id: DocsSectionId;
   label: string;
+  /** Marks the two path-specific sections so the TOC can badge them. */
+  path?: DocsPathKey;
+}
+
+export interface DocsPathCard {
+  label: string;
+  title: string;
+  desc: string;
+  points: string[];
+  cta: string;
+  href: string;
 }
 
 export interface DocsContent {
@@ -51,21 +68,22 @@ export interface DocsContent {
     description: string;
   };
   brand: string;
+  paths: {
+    aLabel: string;
+    bLabel: string;
+  };
   header: {
     pageName: string;
     customerLogin: string;
-    adminLogin: string;
     language: string;
     skipToContent: string;
     tocLabel: string;
   };
   hero: {
-    badge: string;
     title: string;
     subtitle: string;
     portalCta: string;
-    adminCta: string;
-    highlights: string[];
+    loginCta: string;
     illustrationAlt: string;
   };
   toc: DocsTocItem[];
@@ -73,8 +91,11 @@ export interface DocsContent {
     number: string;
     title: string;
     lead: string;
+    pathsTitle: string;
+    paths: { a: DocsPathCard; b: DocsPathCard };
     flowTitle: string;
     flowAriaLabel: string;
+    flowFork: { label: string; a: string; b: string };
     flowCaption: string;
     flow: DocsStep[];
     stepsTitle: string;
@@ -193,18 +214,6 @@ export interface DocsContent {
     lead: string;
     items: DocsFaq[];
   };
-  admin: {
-    number: string;
-    title: string;
-    lead: string;
-    cardTitle: string;
-    cardBody: string;
-    menuTitle: string;
-    menu: string[];
-    noteTitle: string;
-    note: string;
-    cta: string;
-  };
   footer: {
     tagline: string;
     linksTitle: string;
@@ -228,61 +237,96 @@ const zh: DocsContent = {
   meta: {
     title: 'Hive 使用文档 · 使用指南',
     description:
-      'Hive 使用文档：注册登录、套餐与订单、订阅链接、设备认领与管理、工单支持、账户与邀请、常见问题，一文读懂客户门户。',
+      'Hive 使用文档：注册登录、套餐与订单、订阅链接与代理客户端、Hive 网关设备认领与使用、工单支持、账户与邀请、常见问题。',
   },
   brand: 'Hive',
+  paths: {
+    aLabel: '路径 A',
+    bLabel: '路径 B',
+  },
   header: {
     pageName: '使用文档',
     customerLogin: '客户登录',
-    adminLogin: '管理端',
     language: '语言',
     skipToContent: '跳到正文',
     tocLabel: '目录',
   },
   hero: {
-    badge: '公开文档 · 无需登录',
     title: 'Hive 使用指南',
     subtitle:
-      '从注册账号、选购套餐，到复制订阅链接、认领网关设备与提交工单 —— 一页读懂 Hive 客户门户和 Hive 网关的全部用法。',
+      '注册、套餐、订阅链接、设备认领与工单支持 —— 按你的使用方式，找到对应的上手路径。',
     portalCta: '进入客户门户',
-    adminCta: '管理端登录',
-    highlights: ['无需登录即可阅读', '中文 / English 双语', '覆盖订阅、设备与工单'],
+    loginCta: '客户登录',
     illustrationAlt: 'Hive 节点网络示意图',
   },
   toc: [
-    { id: 'overview', label: '总览' },
+    { id: 'overview', label: '总览与两条路径' },
     { id: 'start', label: '注册与登录' },
     { id: 'plans', label: '套餐与订单' },
-    { id: 'subscription', label: '仪表盘与订阅链接' },
-    { id: 'devices', label: '设备管理' },
+    { id: 'subscription', label: '订阅链接与客户端', path: 'a' },
+    { id: 'devices', label: '设备认领与网关使用', path: 'b' },
     { id: 'tickets', label: '工单支持' },
     { id: 'account', label: '账户、公告与邀请' },
     { id: 'faq', label: '常见问题' },
-    { id: 'admin', label: '管理员入口' },
   ],
   overview: {
     number: '01',
-    title: '总览',
-    lead: 'Hive 是一套代理订阅与网关设备结合的服务平台：在客户门户选购套餐、复制订阅链接即可接入节点；也可以认领一台 Hive 网关设备，让家里的网络整体走代理。',
+    title: '总览与两条路径',
+    lead: 'Hive 有两条上手路径：不买设备，用订阅链接配合代理客户端；或者使用 Hive 网关设备，让整个网络自动分流。先看看你属于哪一种。',
+    pathsTitle: '先选一条路径',
+    paths: {
+      a: {
+        label: '路径 A',
+        title: '我没有购买 Hive 设备',
+        desc: '只购买套餐，用自己喜欢的代理客户端接入：复制订阅链接，导入 Clash 系或 VLESS 客户端即可。',
+        points: [
+          '复制 Clash / VLESS 订阅链接',
+          '导入 Clash Verge、Mihomo、Shadowrocket、v2rayN 等客户端',
+          '续费或换套餐后在客户端刷新订阅',
+        ],
+        cta: '查看订阅链接与客户端用法',
+        href: '#subscription',
+      },
+      b: {
+        label: '路径 B',
+        title: '我已有 Hive 网关设备',
+        desc: '用设备内置网关让整个网络自动分流：认领设备、下发订阅，再按需调整出口、分流方向和热点。',
+        points: [
+          '用认领码（XXXX-XXXX）把设备绑定到账户',
+          '下发有效订阅，设备自动同步网关配置',
+          '开启出口、切换分流方向、打开 Mihomo 面板与远程命令',
+        ],
+        cta: '查看设备认领与网关使用',
+        href: '#devices',
+      },
+    },
     flowTitle: '整体流程',
-    flowAriaLabel: '从用户到节点的使用流程示意图',
-    flowCaption: '从下单到出网：管理员确认付款后订阅生效，客户端或网关设备即可拉取配置。',
+    flowAriaLabel: '从用户到节点的使用流程示意图，第 4 步分出两条路径',
+    flowFork: {
+      label: '从第 4 步开始分叉：',
+      a: '路径 A → 订阅链接 → 代理客户端',
+      b: '路径 B → 认领设备 → Hive 网关',
+    },
+    flowCaption: '从下单到出网：客服确认付款后订阅生效，客户端或网关设备即可拉取配置。',
     flow: [
       { title: '用户 / 浏览器', body: '打开 Hive 门户，在浏览器里完成注册和下单。' },
       { title: 'Hive 门户', body: '客户门户：套餐、订阅、设备、订单、工单。' },
-      { title: '套餐下单', body: '选择套餐并创建订单，等待管理员确认付款。' },
-      { title: '订阅 / 认领设备', body: '复制订阅链接，或输入认领码把网关设备绑定到账户。' },
+      { title: '套餐下单', body: '选择套餐并创建订单，等待客服确认付款。' },
+      { title: '订阅 / 认领设备', body: '路径 A 复制订阅链接；路径 B 输入认领码绑定网关设备。' },
       { title: '客户端 / 网关', body: 'Clash / VLESS 客户端或 Hive 网关设备拉取配置。' },
       { title: '全球节点', body: '流量经对应方向的节点出口访问目标网络。' },
     ],
     stepsTitle: '三步开始',
     steps: [
       { title: '注册并登录', body: '用邮箱注册客户门户账号，登录后进入仪表盘。' },
-      { title: '选购套餐', body: '在「套餐」页选择时长与流量，创建订单后联系管理员确认付款。' },
-      { title: '开始使用', body: '复制订阅链接导入代理客户端，或在「我的设备」认领一台 Hive 网关。' },
+      { title: '选购套餐', body: '在「套餐」页选择时长与流量，创建订单后联系客服确认付款。' },
+      {
+        title: '开始使用',
+        body: '路径 A 复制订阅链接导入代理客户端；路径 B 在「我的设备」认领网关并下发订阅。',
+      },
     ],
     noteTitle: '说明',
-    note: '本页面是纯静态的公开说明：无需登录浏览，也不会调用账户、下单或设备接口。',
+    note: '本页面仅作使用说明，不会创建订单或修改账户。',
   },
   start: {
     number: '02',
@@ -318,13 +362,12 @@ const zh: DocsContent = {
       '密码至少 8 位；忘记密码时在登录页使用「忘记密码」，通过注册邮箱接收验证码后重置。',
       '验证码重发有 60 秒冷却时间。',
       '登录状态保存在浏览器中，在共享设备上使用完毕请从用户菜单退出登录。',
-      '管理员账号与客户账号是两套独立入口：客户走 /portal/login，管理员走 /login。',
     ],
   },
   plans: {
     number: '03',
     title: '套餐与订单',
-    lead: '套餐定义了时长、流量额度、同时在线设备数和可用节点。每个套餐在套餐页以卡片展示，点击购买会先弹出确认弹窗。',
+    lead: '两条路径都需要先购买套餐：套餐定义了时长、流量额度、同时在线设备数和可用节点。每个套餐在套餐页以卡片展示，点击购买会先弹出确认弹窗。',
     includedTitle: '套餐卡片包含哪些信息',
     included: [
       { title: '价格', body: '以人民币（¥）显示套餐价格。' },
@@ -341,7 +384,7 @@ const zh: DocsContent = {
       { title: '创建订单', body: '确认后创建订单，状态为「待支付」，并跳转到「我的订单」页。' },
       {
         title: '确认付款',
-        body: '联系管理员或客服确认付款；管理员确认后订单变为「已支付」，订阅生效。',
+        body: '联系客服确认付款；客服确认后订单变为「已支付」，订阅生效。',
       },
     ],
     renewalTitle: '续费规则',
@@ -354,7 +397,7 @@ const zh: DocsContent = {
     statusTitle: '订单状态',
     statusColumns: ['状态', '代码', '说明'],
     statuses: [
-      { name: '待支付', code: 'pending', desc: '订单已创建，等待管理员确认付款。' },
+      { name: '待支付', code: 'pending', desc: '订单已创建，等待客服确认付款。' },
       { name: '已支付', code: 'paid', desc: '付款已确认，对应订阅生效。' },
       { name: '已取消', code: 'cancelled', desc: '订单已取消，不会生效。' },
       { name: '已过期', code: 'expired', desc: '订单超时未支付而过期。' },
@@ -363,12 +406,12 @@ const zh: DocsContent = {
     detailFields: ['订单号', '原价', '优惠码', '支付时间（未支付时显示未支付）', '创建时间与更新时间'],
     paymentTitle: '支付说明',
     paymentBody:
-      '客户门户里的「去支付」按钮目前处于禁用状态（支付入口即将开放），门户内暂不支持在线支付。下单后请联系管理员或客服确认付款；管理员确认后订单变为「已支付」，订阅立即生效。请勿向任何人发送账号密码或验证码。',
+      '客户门户里的「去支付」按钮目前处于禁用状态（支付入口即将开放），门户内暂不支持在线支付。下单后请联系客服确认付款；客服确认后订单变为「已支付」，订阅立即生效。请勿向任何人发送账号密码或验证码。',
   },
   subscription: {
     number: '04',
-    title: '仪表盘与订阅链接',
-    lead: '登录后的仪表盘展示当前订阅、剩余天数与流量用量，并为每个有效订阅提供两组独立的订阅链接。',
+    title: '路径 A：没有购买设备｜订阅链接与客户端',
+    lead: '只需购买套餐，不需要任何设备：在仪表盘复制订阅链接，导入你常用的代理客户端即可使用。',
     cardTitle: '当前订阅卡片',
     cardFields: [
       { title: '状态', body: '生效中或已过期。' },
@@ -418,20 +461,20 @@ const zh: DocsContent = {
       },
       {
         title: '刷新订阅',
-        body: '续费、换套餐或管理员调整节点后，在客户端手动刷新订阅即可看到最新配置。',
+        body: '续费、换套餐或节点调整后，在客户端手动刷新订阅即可看到最新配置。',
       },
     ],
     securityTitle: '订阅链接等同凭证',
     securityBody:
-      '任何拿到订阅链接的人都能使用你的套餐流量。请勿把链接发到群聊、截图或公开仓库；怀疑泄露时请联系管理员重置。',
+      '任何拿到订阅链接的人都能使用你的套餐流量。请勿把链接发到群聊、截图或公开仓库；怀疑泄露时请联系客服重置。',
     trafficTitle: '流量用尽会限速',
     trafficBody:
       '达到套餐流量额度后，仪表盘会提示「流量已用尽，可能已被限速」，连接可能被限速。续费或升级套餐后恢复；续费保留当前流量额度和已用流量。',
   },
   devices: {
     number: '05',
-    title: '设备管理',
-    lead: '认领 Hive 网关设备后，可以在「我的设备」里查看在线状态、切换分流方向和订阅，并向设备下发远程命令。',
+    title: '路径 B：已购买设备｜设备认领与网关使用',
+    lead: '已购买或准备使用 Hive 网关设备？用设备内置网关让整个网络自动分流：先认领设备并下发订阅，再按需调整出口、分流方向、热点与远程命令。',
     claimTitle: '认领设备',
     claimSteps: [
       {
@@ -471,7 +514,7 @@ const zh: DocsContent = {
     actions: [
       {
         title: '出口开关',
-        body: '把设备作为代理出口开启或关闭；管理员也可以关闭出口。',
+        body: '把设备作为代理出口开启或关闭。',
       },
       {
         title: '分流方向',
@@ -566,7 +609,7 @@ const zh: DocsContent = {
     tipsTitle: '让客服更快定位问题',
     tips: [
       '附上订单号（订单详情里可查看）',
-      '说明设备主机名或 MAC 地址',
+      '说明设备主机名或 MAC 地址（路径 B）',
       '附上报错截图或报错文字',
       '说明客户端类型（如 Mihomo / v2rayN）',
     ],
@@ -611,12 +654,19 @@ const zh: DocsContent = {
   faq: {
     number: '08',
     title: '常见问题',
-    lead: '以下是客户最常遇到的问题与处理顺序。',
+    lead: '按两条路径整理了客户最常遇到的问题与处理顺序。',
     items: [
       {
-        question: '连不上节点时，应该按什么顺序排查？',
+        path: 'a',
+        question: '用客户端连不上节点，按什么顺序排查？',
         answer:
-          '先确认订阅未过期且流量未用尽 → 在代理客户端里手动刷新订阅 → 检查网关设备是否在线、出口是否开启 → 检查设备的分流方向是否选对 → 仍未解决就提交工单，并附上报错截图。',
+          '先确认订阅未过期且流量未用尽 → 在代理客户端里手动刷新订阅 → 确认客户端使用的是对应方向的订阅（出海 / 回国）→ 检查订阅链接是否被完整复制 → 仍未解决就提交工单，并附上报错截图。',
+      },
+      {
+        path: 'b',
+        question: '用 Hive 网关设备上网时连不上，按什么顺序排查？',
+        answer:
+          '先确认设备在线且「作为出口」已开启 → 检查分流方向是否符合预期 → 确认已向设备下发有效的订阅配置 → 订阅配置变更后等待设备下一个同步周期 → 仍未解决就提交工单，并附上主机名与报错截图。',
       },
       {
         question: '订阅过期或流量用尽会怎样？',
@@ -624,16 +674,19 @@ const zh: DocsContent = {
           '订阅过期后链接失效；流量用尽会被限速，仪表盘会给出提示。续费或升级套餐后恢复；同套餐续费未到期从原到期日顺延，已到期从付款日开始，并保留当前流量额度和已用流量。',
       },
       {
+        path: 'b',
         question: '设备显示离线怎么办？',
         answer:
           '检查设备电源、WAN 口或上游网络，以及 Wi-Fi 热点是否正常；设备重新上线后状态会自动刷新。如果长时间离线，请提交工单并提供设备主机名与 MAC 地址。',
       },
       {
+        path: 'b',
         question: 'Mihomo 面板打不开？',
         answer:
           '打开面板需要能访问设备所在网络：WAN 地址要求与设备 WAN 口在同一上游局域网，LAN 地址要求接入设备 LAN，热点地址要求连接设备自己的 Wi-Fi 热点。这些不是公网链接，请勿把控制器 9090 端口开放到公网；一键打开链接里包含面板密钥，不要分享或存入共享书签。',
       },
       {
+        path: 'b',
         question: '设备可以解绑或换绑吗？',
         answer:
           '可以在「我的设备」里解绑：解绑后设备恢复未认领状态，认领码重新生效，可被其他账户重新认领；免费订阅链接在解绑后立即失效，设备已下发的订阅配置也不再可用。一台设备同一时间只能被一个账户认领。',
@@ -641,7 +694,7 @@ const zh: DocsContent = {
       {
         question: '续费什么时候生效？',
         answer:
-          '管理员确认付款后订单变为「已支付」，订阅随即生效。同一套餐续费会续到原订阅上：未到期从原到期日顺延，已到期从付款日开始，并保留当前流量额度和已用流量。',
+          '客服确认付款后订单变为「已支付」，订阅随即生效。同一套餐续费会续到原订阅上：未到期从原到期日顺延，已到期从付款日开始，并保留当前流量额度和已用流量。',
       },
       {
         question: '页面显示旧内容或样式错乱？',
@@ -649,9 +702,10 @@ const zh: DocsContent = {
           '门户是静态导出的单页应用，发布新版本后浏览器可能仍缓存旧资源。请刷新页面（必要时强制刷新 / 清缓存）后再试；仍异常可提交工单。',
       },
       {
+        path: 'a',
         question: '订阅链接可以发给朋友吗？',
         answer:
-          '不可以。订阅链接等同于账户凭证，任何人拿到链接都能使用你的套餐流量；请勿发到群聊、截图或公开仓库，怀疑泄露请联系管理员重置。',
+          '不可以。订阅链接等同于账户凭证，任何人拿到链接都能使用你的套餐流量；请勿发到群聊、截图或公开仓库，怀疑泄露请联系客服重置。',
       },
       {
         question: '忘记密码怎么办？',
@@ -660,46 +714,15 @@ const zh: DocsContent = {
       },
     ],
   },
-  admin: {
-    number: '09',
-    title: '管理员入口',
-    lead: 'Hive 的管理端与客户端门户分离：客户使用 /portal/login，管理员与客服使用 /login。',
-    cardTitle: '管理端',
-    cardBody:
-      '管理端按权限显示菜单，适合管理员、客服与运营处理节点、套餐、订单、客户和工单。具体操作以管理端页面为准，本指南不展开后台细节。',
-    menuTitle: '权限化菜单',
-    menu: [
-      '节点',
-      '我的设备',
-      '节点状态',
-      '网关',
-      '订阅分组',
-      '线路',
-      '套餐',
-      '客户',
-      '订单',
-      '优惠码',
-      '工单',
-      '公告',
-      'OTA',
-      '用户',
-      '角色',
-      '审计日志',
-    ],
-    noteTitle: '付款确认',
-    note: '管理员确认客户付款后，对应订单变为「已支付」，客户订阅生效。',
-    cta: '前往管理端登录',
-  },
   footer: {
     tagline: 'Hive —— 自托管代理订阅与网关设备平台。',
     linksTitle: '快捷入口',
     links: [
       { label: '客户门户', href: '/portal' },
       { label: '客户登录', href: '/portal/login' },
-      { label: '管理端', href: '/login' },
     ],
     copyright: '© 2026 Hive. 保留所有权利。',
-    note: '本页为公开使用文档，内容随产品更新。',
+    note: '本页为使用文档，内容随产品更新。',
   },
 };
 
@@ -707,51 +730,83 @@ const en: DocsContent = {
   meta: {
     title: 'Hive User Guide · Documentation',
     description:
-      'Hive documentation: sign-up and sign-in, plans and orders, subscription links, device claiming and management, support tickets, account and referrals, and FAQ.',
+      'Hive documentation: sign-up and sign-in, plans and orders, subscription links and proxy clients, claiming and using a Hive gateway device, support tickets, account and referrals, and FAQ.',
   },
   brand: 'Hive',
+  paths: {
+    aLabel: 'Path A',
+    bLabel: 'Path B',
+  },
   header: {
     pageName: 'Documentation',
     customerLogin: 'Customer sign in',
-    adminLogin: 'Admin',
     language: 'Language',
     skipToContent: 'Skip to content',
     tocLabel: 'On this page',
   },
   hero: {
-    badge: 'Public docs · No sign-in required',
     title: 'Hive User Guide',
     subtitle:
-      'From creating an account and choosing a plan to copying subscription links, claiming a gateway device and opening support tickets — everything you need to use the Hive customer portal and Hive gateways.',
+      'Signing up, plans, subscription links, device claiming and support — pick the path that matches how you use Hive.',
     portalCta: 'Open the customer portal',
-    adminCta: 'Admin sign in',
-    highlights: ['Readable without signing in', 'Chinese / English', 'Covers subscriptions, devices & tickets'],
+    loginCta: 'Customer sign in',
     illustrationAlt: 'Hive node network illustration',
   },
   toc: [
-    { id: 'overview', label: 'Overview' },
+    { id: 'overview', label: 'Overview & two paths' },
     { id: 'start', label: 'Sign up & sign in' },
     { id: 'plans', label: 'Plans & orders' },
-    { id: 'subscription', label: 'Dashboard & subscription links' },
-    { id: 'devices', label: 'Device management' },
+    { id: 'subscription', label: 'Subscription links & clients', path: 'a' },
+    { id: 'devices', label: 'Claiming & gateway use', path: 'b' },
     { id: 'tickets', label: 'Support tickets' },
     { id: 'account', label: 'Account, announcements & referrals' },
     { id: 'faq', label: 'FAQ' },
-    { id: 'admin', label: 'Admin entry' },
   ],
   overview: {
     number: '01',
-    title: 'Overview',
-    lead: 'Hive combines proxy subscriptions with gateway devices. Buy a plan in the customer portal and copy a subscription link to connect your clients, or claim a Hive gateway device to route a whole network through your nodes.',
+    title: 'Overview & two paths',
+    lead: 'Hive has two ways to get started: use subscription links with your own proxy client, or use a Hive gateway device to route a whole network. Pick the one that fits you.',
+    pathsTitle: 'Pick your path',
+    paths: {
+      a: {
+        label: 'Path A',
+        title: 'I have no Hive device',
+        desc: 'Just buy a plan and use your favourite proxy client: copy a subscription link and import it into a Clash-family or VLESS client.',
+        points: [
+          'Copy a Clash or VLESS subscription link',
+          'Import it into Clash Verge, Mihomo, Shadowrocket, v2rayN or similar clients',
+          'Refresh the subscription in your client after renewing or switching plans',
+        ],
+        cta: 'See subscription links & clients',
+        href: '#subscription',
+      },
+      b: {
+        label: 'Path B',
+        title: 'I have a Hive gateway device',
+        desc: 'Let the built-in gateway route your whole network: claim the device, deliver a subscription, then tune the exit, routing direction and hotspot.',
+        points: [
+          'Bind the device to your account with its claim code (XXXX-XXXX)',
+          'Deliver an active subscription; the device syncs the gateway config automatically',
+          'Toggle the exit, switch routing direction, open the Mihomo panel and send remote commands',
+        ],
+        cta: 'See device claiming & gateway use',
+        href: '#devices',
+      },
+    },
     flowTitle: 'How it fits together',
-    flowAriaLabel: 'Diagram of the flow from a user to exit nodes',
+    flowAriaLabel: 'Diagram of the flow from a user to exit nodes, branching into two paths at step 4',
+    flowFork: {
+      label: 'From step 4 the flow splits:',
+      a: 'Path A → subscription link → proxy client',
+      b: 'Path B → claim device → Hive gateway',
+    },
     flowCaption:
-      'From order to egress: after an admin confirms payment the subscription is active and clients or devices can pull the config.',
+      'From order to egress: after support confirms payment the subscription is active and clients or devices can pull the config.',
     flow: [
       { title: 'User / browser', body: 'Open the Hive portal in a browser to sign up and order.' },
       { title: 'Hive portal', body: 'Customer portal: plans, subscriptions, devices, orders and tickets.' },
-      { title: 'Order a plan', body: 'Choose a plan and create an order; an admin confirms payment.' },
-      { title: 'Subscription / device', body: 'Copy a subscription link, or claim a gateway with its claim code.' },
+      { title: 'Order a plan', body: 'Choose a plan and create an order; support confirms payment.' },
+      { title: 'Subscription / device', body: 'Path A copies a subscription link; Path B claims a gateway with its claim code.' },
       { title: 'Client / gateway', body: 'A Clash or VLESS client, or a Hive gateway, fetches the config.' },
       { title: 'Exit nodes', body: 'Traffic exits through nodes matching the chosen direction.' },
     ],
@@ -763,15 +818,15 @@ const en: DocsContent = {
       },
       {
         title: 'Choose a plan',
-        body: 'Pick duration and traffic on the Plans page, create an order, then contact an admin to confirm payment.',
+        body: 'Pick duration and traffic on the Plans page, create an order, then contact support to confirm payment.',
       },
       {
-        title: 'Connect',
-        body: 'Import a subscription link into your proxy client, or claim a Hive gateway under My Devices.',
+        title: 'Get connected',
+        body: 'Path A imports a subscription link into a client; Path B claims a gateway under My Devices and delivers a subscription.',
       },
     ],
     noteTitle: 'Note',
-    note: 'This page is static and public: it needs no sign-in and never calls account, order or device APIs.',
+    note: 'This page is documentation only; it never creates orders or changes your account.',
   },
   start: {
     number: '02',
@@ -813,13 +868,12 @@ const en: DocsContent = {
       'Passwords need at least 8 characters. Forgot your password? Use Forgot password on the sign-in page and reset it with the code sent to your registered email.',
       'Verification codes can be resent after a 60-second cooldown.',
       'Your session lives in the browser; sign out from the user menu when you are done on a shared device.',
-      'Admin and customer accounts use separate entry points: customers at /portal/login, admins at /login.',
     ],
   },
   plans: {
     number: '03',
     title: 'Plans & orders',
-    lead: 'A plan defines duration, traffic quota, simultaneous devices and available nodes. Plans appear as cards on the Plans page; buying opens a confirmation dialog first.',
+    lead: 'Both paths start by buying a plan: a plan defines duration, traffic quota, simultaneous devices and available nodes. Plans appear as cards on the Plans page; buying opens a confirmation dialog first.',
     includedTitle: 'What a plan card shows',
     included: [
       { title: 'Price', body: 'Shown in Chinese yuan (¥).' },
@@ -839,7 +893,7 @@ const en: DocsContent = {
       },
       {
         title: 'Confirm payment',
-        body: 'Contact an admin or support to confirm payment; once paid, the order becomes Paid and the subscription activates.',
+        body: 'Contact support to confirm payment; once confirmed, the order becomes Paid and the subscription is active.',
       },
     ],
     renewalTitle: 'Renewal rules',
@@ -852,7 +906,7 @@ const en: DocsContent = {
     statusTitle: 'Order statuses',
     statusColumns: ['Status', 'Code', 'Meaning'],
     statuses: [
-      { name: 'Pending payment', code: 'pending', desc: 'Order created; waiting for an admin to confirm payment.' },
+      { name: 'Pending payment', code: 'pending', desc: 'Order created; waiting for support to confirm payment.' },
       { name: 'Paid', code: 'paid', desc: 'Payment confirmed; the subscription is active.' },
       { name: 'Cancelled', code: 'cancelled', desc: 'Order cancelled; it will not take effect.' },
       { name: 'Expired', code: 'expired', desc: 'Order expired before payment.' },
@@ -867,12 +921,12 @@ const en: DocsContent = {
     ],
     paymentTitle: 'Payment note',
     paymentBody:
-      'The “Go to pay” button in the customer portal is currently disabled (online payment is coming soon), so the portal cannot take payments yet. After creating an order, contact an admin or support to confirm payment. Once an admin confirms it, the order becomes Paid and the subscription activates immediately. Never send anyone your password or verification codes.',
+      'The “Go to pay” button in the customer portal is currently disabled (online payment is coming soon), so the portal cannot take payments yet. After creating an order, contact support to confirm payment. Once support confirms it, the order becomes Paid and the subscription activates immediately. Never send anyone your password or verification codes.',
   },
   subscription: {
     number: '04',
-    title: 'Dashboard & subscription links',
-    lead: 'After signing in, the dashboard shows your current subscription, remaining days and traffic usage, and gives every active subscription two independent link pairs.',
+    title: 'Path A: No device — subscription links & clients',
+    lead: 'All you need is a plan — no device required. Copy a subscription link from the dashboard and import it into the proxy client you already use.',
     cardTitle: 'Current subscription card',
     cardFields: [
       { title: 'Status', body: 'Active or Expired.' },
@@ -922,20 +976,20 @@ const en: DocsContent = {
       },
       {
         title: 'Refresh the subscription',
-        body: 'After renewing, switching plans or an admin changing nodes, refresh the subscription in your client to pull the latest config.',
+        body: 'After renewing, switching plans or node changes, refresh the subscription in your client to pull the latest config.',
       },
     ],
     securityTitle: 'Subscription links are credentials',
     securityBody:
-      "Anyone with a subscription link can use your plan's traffic. Never post links in chat groups, screenshots or public repositories; contact an admin to rotate the link if you suspect a leak.",
+      "Anyone with a subscription link can use your plan's traffic. Never post links in chat groups, screenshots or public repositories; contact support to rotate the link if you suspect a leak.",
     trafficTitle: 'Exhausting traffic throttles the line',
     trafficBody:
       'Once you reach the plan traffic quota, the dashboard warns that traffic is exhausted and the line may be throttled. Renewing or upgrading restores service; renewal keeps the current quota and traffic already used.',
   },
   devices: {
     number: '05',
-    title: 'Device management',
-    lead: 'Once you claim a Hive gateway, My Devices shows its online state, routing direction and subscription, and lets you send remote commands to it.',
+    title: 'Path B: With a Hive device — claiming & gateway use',
+    lead: 'Have a Hive gateway device? Let the built-in gateway route your whole network: first claim the device and deliver a subscription, then tune the exit, routing direction, hotspot and remote commands.',
     claimTitle: 'Claim a device',
     claimSteps: [
       {
@@ -984,7 +1038,7 @@ const en: DocsContent = {
     actions: [
       {
         title: 'Exit toggle',
-        body: "Turn the device's proxy exit on or off; admins can also disable it.",
+        body: "Turn the device's proxy exit on or off.",
       },
       {
         title: 'Routing direction',
@@ -1091,7 +1145,7 @@ const en: DocsContent = {
     tipsTitle: 'Help support solve it faster',
     tips: [
       'Include the order number (shown in order details)',
-      'Mention the device hostname or MAC address',
+      'Mention the device hostname or MAC address (Path B)',
       'Attach error screenshots or the exact error message',
       'Mention your client (e.g. Mihomo / v2rayN)',
     ],
@@ -1136,12 +1190,19 @@ const en: DocsContent = {
   faq: {
     number: '08',
     title: 'FAQ',
-    lead: 'Answers to the questions customers ask most, in the order to check them.',
+    lead: 'The questions customers ask most, grouped by the two usage paths.',
     items: [
       {
-        question: 'I cannot connect to a node — what should I check first?',
+        path: 'a',
+        question: 'My proxy client cannot connect to a node — what should I check first?',
         answer:
-          "Confirm the subscription is active and traffic is not exhausted → refresh the subscription in your proxy client → check that the gateway device is online with its exit enabled → check the device's routing direction → if it still fails, open a ticket with an error screenshot.",
+          'Confirm the subscription is active and traffic is not exhausted → refresh the subscription in your proxy client → make sure the client uses the matching direction (overseas / domestic) → check the subscription link was copied in full → if it still fails, open a ticket with an error screenshot.',
+      },
+      {
+        path: 'b',
+        question: 'Browsing through my Hive gateway device fails — what should I check first?',
+        answer:
+          'Confirm the device is online with Exit enabled → check that the routing direction is what you expect → confirm an active subscription has been delivered to the device → after a subscription change, wait for the next sync cycle → if it still fails, open a ticket with the hostname and an error screenshot.',
       },
       {
         question: 'What happens when a subscription expires or runs out of traffic?',
@@ -1149,16 +1210,19 @@ const en: DocsContent = {
           'An expired subscription stops working; exhausting traffic throttles the connection and the dashboard warns you. Renew or upgrade to restore service; renewing the same plan extends from the current expiry date if still active, or starts from the payment date if expired, keeping the quota and already-used traffic.',
       },
       {
+        path: 'b',
         question: 'My device shows offline — what now?',
         answer:
           'Check the device power, WAN port or upstream network and its Wi-Fi hotspot. Once it reconnects the status refreshes automatically. If it stays offline, open a ticket with the hostname and MAC address.',
       },
       {
+        path: 'b',
         question: "Why won't the Mihomo panel open?",
         answer:
           "The panel is only reachable from the device's own network: the WAN address requires being on the same upstream LAN as the device WAN port, the LAN address requires being on the device LAN, and the hotspot address requires joining the device's Wi-Fi hotspot. These are not public URLs — never expose controller port 9090 to the internet, and never share the one-click link because it contains the panel secret.",
       },
       {
+        path: 'b',
         question: 'Can I unbind or move a device?',
         answer:
           'Yes — unbind it under My Devices. The device returns to unclaimed, its claim code works again and another account can claim it; free subscription links stop working immediately and any delivered subscription config is no longer served. A device can belong to only one account at a time.',
@@ -1166,7 +1230,7 @@ const en: DocsContent = {
       {
         question: 'When does a renewal take effect?',
         answer:
-          'Once an admin confirms payment the order becomes Paid and the subscription activates. Renewing the same plan extends the existing subscription: from the current expiry date if still active, or from the payment date if expired, keeping the quota and used traffic.',
+          'Once support confirms payment the order becomes Paid and the subscription activates. Renewing the same plan extends the existing subscription: from the current expiry date if still active, or from the payment date if expired, keeping the quota and used traffic.',
       },
       {
         question: 'The page shows stale content or broken styles?',
@@ -1174,9 +1238,10 @@ const en: DocsContent = {
           'The portal is a static single-page app, so browsers can cache old assets after a release. Refresh the page (hard refresh or clear cache if needed); if it persists, open a ticket.',
       },
       {
+        path: 'a',
         question: 'Can I share my subscription link?',
         answer:
-          "No. Subscription links are credentials — anyone holding one can consume your plan's traffic. Never post them in groups, screenshots or public repositories; contact an admin to rotate if leaked.",
+          "No. Subscription links are credentials — anyone holding one can consume your plan's traffic. Never post them in groups, screenshots or public repositories; contact support to rotate the link if leaked.",
       },
       {
         question: 'I forgot my password.',
@@ -1185,46 +1250,15 @@ const en: DocsContent = {
       },
     ],
   },
-  admin: {
-    number: '09',
-    title: 'Admin entry',
-    lead: "Hive's admin console is separate from the customer portal: customers use /portal/login while admins and support use /login.",
-    cardTitle: 'Admin console',
-    cardBody:
-      'The admin console shows menus based on permissions and is meant for admins, support and operations to manage nodes, plans, orders, customers and tickets. Refer to the console itself for exact procedures; this guide does not cover back-office details.',
-    menuTitle: 'Permission-gated menus',
-    menu: [
-      'Nodes',
-      'My devices',
-      'Node status',
-      'Gateway',
-      'Subscription groups',
-      'Lines',
-      'Plans',
-      'Customers',
-      'Orders',
-      'Promo codes',
-      'Tickets',
-      'Announcements',
-      'OTA',
-      'Users',
-      'Roles',
-      'Audit logs',
-    ],
-    noteTitle: 'Payment confirmation',
-    note: "When an admin confirms a customer's payment, the order becomes Paid and the customer's subscription activates.",
-    cta: 'Go to admin sign in',
-  },
   footer: {
     tagline: 'Hive — self-hosted proxy subscriptions and gateway devices.',
     linksTitle: 'Quick links',
     links: [
       { label: 'Customer portal', href: '/portal' },
       { label: 'Customer sign in', href: '/portal/login' },
-      { label: 'Admin', href: '/login' },
     ],
     copyright: '© 2026 Hive. All rights reserved.',
-    note: 'Public documentation; content is updated with the product.',
+    note: 'User documentation; content is updated with the product.',
   },
 };
 
