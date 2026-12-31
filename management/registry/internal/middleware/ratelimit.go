@@ -109,28 +109,63 @@ func (rl *RateLimiter) Wrap(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// extractIP returns the client's real IP, checking X-Forwarded-For first
-// (rightmost non-private entry), then falling back to RemoteAddr.
-func extractIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		for i := len(parts) - 1; i >= 0; i-- {
-			candidate := strings.TrimSpace(parts[i])
-			if candidate == "" {
-				continue
-			}
-			ip := net.ParseIP(candidate)
-			if ip == nil {
-				continue
-			}
-			if !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() {
+// MaxBodyBytes wraps a handler so that request bodies larger than limit are
+// rejected on read. Used to bound browser-facing auth POSTs.
+func MaxBodyBytes(limit int64) func(http.HandlerFunc) http.HandlerFunc {
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+			next(w, r)
+		}
+	}
+}
+
+// ClientIP returns the client's real IP. X-Forwarded-For is only honored when
+// the direct peer is loopback/private/link-local (a reverse proxy on the LAN);
+// a public peer could forge the header and is ignored. When trusted, the
+// rightmost X-Forwarded-For entry that is a valid non-private/loopback/
+// link-local IP wins; if none qualifies, the peer IP is returned.
+func ClientIP(r *http.Request) string {
+	peer := remoteHost(r.RemoteAddr)
+	if isTrustedPeer(peer) {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				candidate := strings.TrimSpace(parts[i])
+				if candidate == "" {
+					continue
+				}
+				ip := net.ParseIP(candidate)
+				if ip == nil {
+					continue
+				}
+				if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+					continue
+				}
 				return candidate
 			}
 		}
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	return peer
+}
+
+// extractIP delegates to ClientIP.
+func extractIP(r *http.Request) string {
+	return ClientIP(r)
+}
+
+func remoteHost(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		return remoteAddr
 	}
 	return host
+}
+
+func isTrustedPeer(host string) bool {
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
 }

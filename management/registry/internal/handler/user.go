@@ -3,51 +3,22 @@ package handler
 import (
 	"encoding/json"
 	"log"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	"hive/registry/internal/middleware"
 	"hive/registry/internal/model"
 	"hive/registry/internal/store"
 )
 
-// isPrivateIP reports whether ip is a private/loopback/link-local address.
-func isPrivateIP(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast()
-}
-
-// getClientIP returns the client's real IP by walking X-Forwarded-For
-// from right to left and returning the first non-private IP. The rightmost
-// entry is the one appended by the trusted reverse proxy, so we start there
-// and skip any private addresses (which may come from internal hops).
-// Falls back to r.RemoteAddr if no valid public IP is found.
+// getClientIP returns the client's real IP using the shared trusted-proxy
+// resolution logic in the middleware package.
 func getClientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		for i := len(parts) - 1; i >= 0; i-- {
-			candidate := strings.TrimSpace(parts[i])
-			if candidate == "" {
-				continue
-			}
-			ip := net.ParseIP(candidate)
-			if ip == nil {
-				continue
-			}
-			if !isPrivateIP(ip) {
-				return candidate
-			}
-		}
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
+	return middleware.ClientIP(r)
 }
 
 func (h *Handler) getUserRoleNames(userID uint) []string {
@@ -192,7 +163,7 @@ func (h *Handler) HandleCreateUser(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusForbidden, "only superadmin can create a superadmin")
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hash, err := hashPassword(req.Password)
 	if err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "bcrypt: "+err.Error())
 		return
@@ -321,7 +292,7 @@ func (h *Handler) HandleChangePassword(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusBadRequest, "密码长度不能少于8个字符")
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hash, err := hashPassword(req.Password)
 	if err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "bcrypt: "+err.Error())
 		return

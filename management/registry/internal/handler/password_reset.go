@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
 	"hive/registry/internal/mailer"
@@ -171,7 +170,7 @@ func (h *Handler) HandleResetPassword(w http.ResponseWriter, r *http.Request) {
 			// Commit failed attempts too. Returning an error would roll them back.
 			return tx.Exec("UPDATE password_reset_codes SET attempts = attempts + 1, used = ? WHERE id = ?", rc.Attempts+1 >= 5, rc.ID).Error
 		}
-		hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+		hash, err := hashPassword(req.Password)
 		if err != nil {
 			return err
 		}

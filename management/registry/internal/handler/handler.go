@@ -26,6 +26,7 @@ type Handler struct {
 	// Rate limiters, populated by RegisterRoutes. Exposed so tests can reset
 	// their shared state between cases.
 	loginRL         *middleware.RateLimiter
+	registerRL      *middleware.RateLimiter
 	forgotPwRL      *middleware.RateLimiter
 	enrollRL        *middleware.RateLimiter
 	loginAccountRL  *middleware.RateLimiter
@@ -37,6 +38,9 @@ type Handler struct {
 func (h *Handler) ResetRateLimiters() {
 	if h.loginRL != nil {
 		h.loginRL.Reset()
+	}
+	if h.registerRL != nil {
+		h.registerRL.Reset()
 	}
 	if h.forgotPwRL != nil {
 		h.forgotPwRL.Reset()

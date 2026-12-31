@@ -14,8 +14,14 @@ import (
 )
 
 // gatewaySecret derives a per-node controller secret using a server-only key.
+// GATEWAY_SECRET_KEY is preferred; when unset it falls back to
+// AdminSessionSecret so already-shipped nodes keep the same derived secret.
 func (h *Handler) gatewaySecret(mac string) string {
-	hash := hmac.New(sha256.New, []byte(h.Config.AdminSessionSecret))
+	key := h.Config.GatewaySecretKey
+	if key == "" {
+		key = h.Config.AdminSessionSecret
+	}
+	hash := hmac.New(sha256.New, []byte(key))
 	hash.Write([]byte("hive-mihomo-secret:v2:" + strings.ToLower(mac)))
 	return hex.EncodeToString(hash.Sum(nil))
 }

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -14,7 +15,7 @@ import (
 // dummyPasswordHash is a valid bcrypt hash compared against supplied passwords
 // when the account does not exist, so the user-not-found response takes the
 // same bcrypt time as a wrong password and cannot be used to enumerate users.
-var dummyPasswordHash, _ = bcrypt.GenerateFromPassword([]byte("hive-dummy-password-for-timing"), bcrypt.DefaultCost)
+var dummyPasswordHash, _ = hashPassword("hive-dummy-password-for-timing")
 
 // HandleAdminLogin godoc
 // @Summary Admin login
@@ -63,7 +64,7 @@ func (h *Handler) HandleAdminLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.ID == 0 {
-		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(req.Password))
+		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(req.Password))
 		store.WriteAuditLog(h.DB, req.Username, "login_fail", "user not found", ip)
 		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
@@ -72,6 +73,16 @@ func (h *Handler) HandleAdminLogin(w http.ResponseWriter, r *http.Request) {
 		store.WriteAuditLog(h.DB, req.Username, "login_fail", "wrong password", ip)
 		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
+	}
+
+	// Transparently upgrade legacy hashes to the current bcrypt cost. The
+	// session_epoch is left untouched so this login's cookie stays valid.
+	if needsRehash(u.PasswordHash) {
+		if newHash, err := hashPassword(req.Password); err != nil {
+			log.Printf("admin login rehash: user %d: %v", u.ID, err)
+		} else if err := h.DB.Exec("UPDATE users SET password_hash=? WHERE id=?", newHash, u.ID).Error; err != nil {
+			log.Printf("admin login rehash: user %d: %v", u.ID, err)
+		}
 	}
 
 	expUnix := time.Now().UTC().Add(h.Auth.Config.AdminSessionTTL).Unix()

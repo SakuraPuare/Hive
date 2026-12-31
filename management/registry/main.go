@@ -89,7 +89,13 @@ func main() {
 	wrapped := middleware.WithMetrics(middleware.WithCORS(mux, cfg))
 
 	addr := cfg.ListenAddr
-	srv := &http.Server{Addr: addr, Handler: wrapped}
+	// No WriteTimeout: OTA bundle uploads/downloads can be multi-GiB.
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           wrapped,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 
 	go func() {
 		log.Printf("listening on %s", addr)

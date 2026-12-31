@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
 	"hive/registry/internal/model"
@@ -167,7 +166,7 @@ func (h *Handler) HandleCreateCustomer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hash, err := hashPassword(req.Password)
 	if err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "bcrypt: "+err.Error())
 		return
@@ -467,7 +466,7 @@ func (h *Handler) HandleResetCustomerPassword(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hash, err := hashPassword(req.Password)
 	if err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "bcrypt: "+err.Error())
 		return

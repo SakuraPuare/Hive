@@ -193,6 +193,36 @@ func TestAdminLoginPerAccountRateLimit(t *testing.T) {
 	}
 }
 
+func TestPortalRegisterIPRateLimit(t *testing.T) {
+	resetDB(t)
+
+	// Invalid email keeps the handler cheap while still exercising the limiter
+	// that wraps requireJSON + HandlePortalRegister.
+	body, _ := json.Marshal(map[string]string{
+		"email":    "not-an-email",
+		"password": "test1234",
+	})
+	const budget = 5
+	for i := range budget {
+		resp := doRawRequest(t, "POST", "/portal/register", "application/json", body, nil)
+		if resp.StatusCode == http.StatusTooManyRequests {
+			resp.Body.Close()
+			t.Fatalf("request %d: unexpectedly rate limited", i+1)
+		}
+		resp.Body.Close()
+	}
+
+	resp := doRawRequest(t, "POST", "/portal/register", "application/json", body, nil)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("over-budget status = %d, want 429", resp.StatusCode)
+	}
+	if ra := resp.Header.Get("Retry-After"); ra != "60" {
+		t.Fatalf("Retry-After = %q, want 60", ra)
+	}
+	assertJSONError(t, resp, http.StatusTooManyRequests, "too many requests, please try again later")
+}
+
 func TestPortalLoginDisabledAccountWrongPasswordIs401(t *testing.T) {
 	resetDB(t)
 	cid := insertTestCustomer(t, "disabled-wrong@example.com")

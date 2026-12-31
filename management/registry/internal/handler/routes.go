@@ -16,6 +16,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 
 	// ── 限流器 ──────────────────────────────────────────────────────────
 	loginRL := middleware.NewRateLimiter(5, 1*time.Minute)
+	registerRL := middleware.NewRateLimiter(5, 1*time.Minute)
 	forgotPwRL := middleware.NewRateLimiter(3, 1*time.Minute)
 	// First enrollment and safe retries share the same IP rate limit.
 	enrollRL := middleware.NewRateLimiter(20, 1*time.Minute)
@@ -24,6 +25,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	loginAccountRL := middleware.NewRateLimiter(20, 15*time.Minute)
 	portalAccountRL := middleware.NewRateLimiter(20, 15*time.Minute)
 	h.loginRL = loginRL
+	h.registerRL = registerRL
 	h.forgotPwRL = forgotPwRL
 	h.enrollRL = enrollRL
 	h.loginAccountRL = loginAccountRL
@@ -91,7 +93,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/ota/rollouts/{id}/assign", perm("ota:write")(h.HandleAdminAssignOta))
 
 	// ── 管理端登录（Cookie 会话）────────────────────────────────────────────
-	mux.HandleFunc("POST /admin/login", loginRL.Wrap(h.requireJSON(h.HandleAdminLogin)))
+	mux.HandleFunc("POST /admin/login", middleware.MaxBodyBytes(64<<10)(loginRL.Wrap(h.requireJSON(h.HandleAdminLogin))))
 	mux.HandleFunc("POST /admin/logout", h.HandleAdminLogout)
 
 	// ── 当前用户信息（任意已登录用户）──────────────────────────────────────
@@ -229,13 +231,14 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	// ── 客户门户（公开）──────────────────────────────────────────────────────
 	// Browser-facing credential POSTs require Content-Type: application/json so
 	// a cross-site simple request (text/plain form/fetch) cannot drive them.
-	mux.HandleFunc("POST /portal/register", h.requireJSON(h.HandlePortalRegister))
-	mux.HandleFunc("POST /portal/login", loginRL.Wrap(h.requireJSON(h.HandlePortalLogin)))
+	maxAuthBody := middleware.MaxBodyBytes(64 << 10)
+	mux.HandleFunc("POST /portal/register", maxAuthBody(registerRL.Wrap(h.requireJSON(h.HandlePortalRegister))))
+	mux.HandleFunc("POST /portal/login", maxAuthBody(loginRL.Wrap(h.requireJSON(h.HandlePortalLogin))))
 	mux.HandleFunc("POST /portal/logout", h.HandlePortalLogout)
 	mux.HandleFunc("GET /portal/plans", h.HandlePortalPlans)
 	mux.HandleFunc("GET /portal/announcements", h.HandlePortalAnnouncements)
-	mux.HandleFunc("POST /portal/forgot-password", forgotPwRL.Wrap(h.requireJSON(h.HandleForgotPassword)))
-	mux.HandleFunc("POST /portal/reset-password", loginRL.Wrap(h.requireJSON(h.HandleResetPassword)))
+	mux.HandleFunc("POST /portal/forgot-password", maxAuthBody(forgotPwRL.Wrap(h.requireJSON(h.HandleForgotPassword))))
+	mux.HandleFunc("POST /portal/reset-password", maxAuthBody(loginRL.Wrap(h.requireJSON(h.HandleResetPassword))))
 
 	// ── 客户门户（需登录）────────────────────────────────────────────────────
 	cust := h.requireCustomer

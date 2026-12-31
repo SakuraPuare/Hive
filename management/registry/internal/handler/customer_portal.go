@@ -301,7 +301,7 @@ func (h *Handler) HandlePortalRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hash, err := hashPassword(req.Password)
 	if err != nil {
 		h.jsonErr(w, http.StatusInternalServerError, "bcrypt: "+err.Error())
 		return
@@ -379,7 +379,7 @@ func (h *Handler) HandlePortalLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.ID == 0 {
-		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(req.Password))
+		_ = bcrypt.CompareHashAndPassword([]byte(dummyPasswordHash), []byte(req.Password))
 		store.WriteAuditLog(h.DB, req.Email, "customer_login_fail", "not found", ip)
 		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
@@ -396,6 +396,16 @@ func (h *Handler) HandlePortalLogin(w http.ResponseWriter, r *http.Request) {
 		store.WriteAuditLog(h.DB, req.Email, "customer_login_fail", "account disabled", ip)
 		h.jsonErr(w, http.StatusForbidden, "account disabled")
 		return
+	}
+
+	// Transparently upgrade legacy hashes to the current bcrypt cost. The
+	// session_epoch is left untouched so this login's cookie stays valid.
+	if needsRehash(c.PasswordHash) {
+		if newHash, err := hashPassword(req.Password); err != nil {
+			log.Printf("portal login rehash: customer %d: %v", c.ID, err)
+		} else if err := h.DB.Exec("UPDATE customers SET password_hash=? WHERE id=?", newHash, c.ID).Error; err != nil {
+			log.Printf("portal login rehash: customer %d: %v", c.ID, err)
+		}
 	}
 
 	// 签发 cookie，有效期 7 天

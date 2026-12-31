@@ -18,9 +18,10 @@ const minPasswordLength = 8
 // emailRegexp validates basic email format.
 var emailRegexp = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 
-// isValidPassword checks that the password meets the minimum length requirement.
+// isValidPassword checks that the password meets the minimum length requirement
+// and stays within bcrypt's 72-byte input limit.
 func isValidPassword(pw string) bool {
-	return len(pw) >= minPasswordLength
+	return len(pw) >= minPasswordLength && len([]byte(pw)) <= 72
 }
 
 // isValidEmail checks that the email matches a basic format.

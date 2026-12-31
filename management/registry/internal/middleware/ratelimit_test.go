@@ -142,3 +142,57 @@ func TestExtractIP_FallbackToRemoteAddr(t *testing.T) {
 		t.Fatalf("expected 198.51.100.1, got %s", ip)
 	}
 }
+
+func TestClientIP_IgnoresForgedXFFFromPublicPeer(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/login", nil)
+	req.RemoteAddr = "203.0.113.7:54321"
+	req.Header.Set("X-Forwarded-For", "198.51.100.9")
+
+	if ip := ClientIP(req); ip != "203.0.113.7" {
+		t.Fatalf("expected public peer 203.0.113.7, got %s", ip)
+	}
+}
+
+func TestClientIP_TrustsXFFFromPrivatePeerRightmostPublic(t *testing.T) {
+	cases := []struct {
+		name       string
+		remoteAddr string
+		xff        string
+		want       string
+	}{
+		{
+			name:       "private peer multi-hop",
+			remoteAddr: "10.0.0.5:443",
+			xff:        "198.51.100.1, 203.0.113.50, 192.168.1.10",
+			want:       "203.0.113.50",
+		},
+		{
+			name:       "loopback peer",
+			remoteAddr: "127.0.0.1:12345",
+			xff:        "10.0.0.1, 203.0.113.50",
+			want:       "203.0.113.50",
+		},
+		{
+			name:       "link-local peer",
+			remoteAddr: "[fe80::1]:443",
+			xff:        "203.0.113.60",
+			want:       "203.0.113.60",
+		},
+		{
+			name:       "private-only XFF falls back to peer",
+			remoteAddr: "10.0.0.5:443",
+			xff:        "10.0.0.1, 192.168.1.10",
+			want:       "10.0.0.5",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/login", nil)
+			req.RemoteAddr = tc.remoteAddr
+			req.Header.Set("X-Forwarded-For", tc.xff)
+			if ip := ClientIP(req); ip != tc.want {
+				t.Fatalf("expected %s, got %s", tc.want, ip)
+			}
+		})
+	}
+}

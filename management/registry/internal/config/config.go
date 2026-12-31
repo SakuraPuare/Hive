@@ -10,12 +10,15 @@ import (
 
 // Config holds all application configuration loaded from environment variables.
 type Config struct {
-	ListenAddr          string
-	APISecret           string
-	AdminAPISecret      string
-	AdminUser           string
-	AdminPass           string
-	AdminSessionSecret  string
+	ListenAddr         string
+	APISecret          string
+	AdminAPISecret     string
+	AdminUser          string
+	AdminPass          string
+	AdminSessionSecret string
+	// GatewaySecretKey derives per-node gateway (mihomo) secrets. Empty falls
+	// back to AdminSessionSecret so existing deployments keep their derivation.
+	GatewaySecretKey    string
 	AdminSessionTTL     time.Duration
 	AdminCookieName     string
 	CORSAllowedOrigins  []string
@@ -65,6 +68,7 @@ func Load() *Config {
 		AdminUser:           Getenv("ADMIN_USER", "admin"),
 		AdminPass:           Getenv("ADMIN_PASS", ""),
 		AdminSessionSecret:  Getenv("ADMIN_SESSION_SECRET", ""),
+		GatewaySecretKey:    Getenv("GATEWAY_SECRET_KEY", ""),
 		AdminSessionTTL:     12 * time.Hour,
 		AdminCookieName:     "hive_admin_session",
 		CORSAllowedOrigins:  splitCSV(Getenv("CORS_ALLOW_ORIGINS", "")),
