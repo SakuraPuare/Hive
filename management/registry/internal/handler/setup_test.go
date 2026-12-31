@@ -27,14 +27,20 @@ import (
 )
 
 var (
-	testServer *httptest.Server
-	testDB     *gorm.DB
-	testCfg    *config.Config
-	testAuth   *middleware.Auth
-	testH      *Handler
+	testServer    *httptest.Server
+	testDB        *gorm.DB
+	testCfg       *config.Config
+	testAuth      *middleware.Auth
+	testH         *Handler
+	testAdminHash string
 )
 
 func TestMain(m *testing.M) {
+	// Keep production bcrypt cost 12, but run the suite at MinCost (like the
+	// seeded fixture hashes) so login/register tests finish in seconds.
+	passwordCost = bcrypt.MinCost
+	dummyPasswordHash, _ = hashPassword("hive-dummy-password-for-timing")
+
 	testCfg = &config.Config{
 		ListenAddr:          ":0",
 		APISecret:           "test-api-secret",
@@ -52,6 +58,10 @@ func TestMain(m *testing.M) {
 
 	initTestDB()
 	store.RunMigrations(testDB)
+	// Hash the bootstrap admin password once at MinCost instead of paying bcrypt
+	// DefaultCost on every resetDB() call.
+	adminHash, _ := bcrypt.GenerateFromPassword([]byte(testCfg.AdminPass), bcrypt.MinCost)
+	testAdminHash = string(adminHash)
 	store.BootstrapSuperadmin(testDB, testCfg.AdminUser, testCfg.AdminPass)
 	store.BootstrapRBAC(testDB)
 
@@ -116,6 +126,9 @@ func dropAllTables() {
 func resetDB(t *testing.T) {
 	t.Helper()
 	testDB.Exec("SET FOREIGN_KEY_CHECKS = 0")
+	// DELETE (not TRUNCATE) keeps the tiny test tables fast: TRUNCATE drops
+	// and recreates each InnoDB tablespace, which cost ~2s per resetDB() and
+	// made the full handler suite take >10 min on a loaded host.
 	for _, table := range []string{
 		"auth_sessions",
 		"relay_nodes", "relay_subscription",
@@ -131,11 +144,15 @@ func resetDB(t *testing.T) {
 		"user_permissions", "user_roles", "role_permissions",
 		"users", "roles", "permissions",
 	} {
-		testDB.Exec("TRUNCATE TABLE `" + table + "`")
+		testDB.Exec("DELETE FROM `" + table + "`")
 	}
 	testDB.Exec("SET FOREIGN_KEY_CHECKS = 1")
 
-	store.BootstrapSuperadmin(testDB, testCfg.AdminUser, testCfg.AdminPass)
+	now := time.Now().UTC().Format(model.TimeLayout)
+	testDB.Exec(
+		"INSERT INTO users (username, password_hash, role, created_at, updated_at, rbac_initialized) VALUES (?, ?, 'superadmin', ?, ?, FALSE)",
+		testCfg.AdminUser, testAdminHash, now, now,
+	)
 	store.BootstrapRBAC(testDB)
 
 	// Rate limiters are shared across the whole test binary; clear their

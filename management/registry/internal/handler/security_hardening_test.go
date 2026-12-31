@@ -54,7 +54,14 @@ func TestGatewaySecretFallsBackToAdminSessionSecret(t *testing.T) {
 	}
 }
 
-func TestHashPasswordUsesCost12(t *testing.T) {
+func TestHashPasswordUsesConfiguredCost(t *testing.T) {
+	if defaultPasswordCost != 12 {
+		t.Fatalf("defaultPasswordCost = %d, want 12", defaultPasswordCost)
+	}
+	oldCost := passwordCost
+	passwordCost = 6
+	defer func() { passwordCost = oldCost }()
+
 	const pw = "correct horse battery staple"
 	hash, err := hashPassword(pw)
 	if err != nil {
@@ -64,8 +71,8 @@ func TestHashPasswordUsesCost12(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bcrypt.Cost: %v", err)
 	}
-	if cost != 12 {
-		t.Fatalf("cost = %d, want 12", cost)
+	if cost != passwordCost {
+		t.Fatalf("cost = %d, want %d", cost, passwordCost)
 	}
 	if needsRehash(hash) {
 		t.Fatal("hash at current cost should not need rehash")
@@ -73,12 +80,12 @@ func TestHashPasswordUsesCost12(t *testing.T) {
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)); err != nil {
 		t.Fatalf("hash does not verify: %v", err)
 	}
-	legacyHash, err := bcrypt.GenerateFromPassword([]byte(pw), 10)
+	legacyHash, err := bcrypt.GenerateFromPassword([]byte(pw), 5)
 	if err != nil {
 		t.Fatalf("generate legacy hash: %v", err)
 	}
 	if !needsRehash(string(legacyHash)) {
-		t.Fatal("cost-10 hash should need rehash")
+		t.Fatal("cost-5 hash should need rehash")
 	}
 	if needsRehash("not-a-bcrypt-hash") {
 		t.Fatal("invalid hash should not be flagged for rehash")
@@ -142,6 +149,9 @@ func TestAdminLoginRehashesLegacyCost(t *testing.T) {
 	if cost, _ := bcrypt.Cost([]byte(before.PasswordHash)); cost != bcrypt.MinCost {
 		t.Fatalf("seed cost = %d, want %d", cost, bcrypt.MinCost)
 	}
+	oldCost := passwordCost
+	passwordCost = 5
+	defer func() { passwordCost = oldCost }()
 
 	resp := doJSON("POST", "/admin/login", map[string]string{
 		"username": username,
@@ -156,8 +166,8 @@ func TestAdminLoginRehashesLegacyCost(t *testing.T) {
 		SessionEpoch uint64
 	}
 	testDB.Raw("SELECT password_hash, session_epoch FROM users WHERE id = ?", uid).Scan(&after)
-	if cost, err := bcrypt.Cost([]byte(after.PasswordHash)); err != nil || cost != 12 {
-		t.Fatalf("post-login cost = %d (err %v), want 12", cost, err)
+	if cost, err := bcrypt.Cost([]byte(after.PasswordHash)); err != nil || cost != passwordCost {
+		t.Fatalf("post-login cost = %d (err %v), want %d", cost, err, passwordCost)
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(after.PasswordHash), []byte(password)); err != nil {
 		t.Fatalf("upgraded hash does not verify: %v", err)
@@ -193,6 +203,9 @@ func TestPortalLoginRehashesLegacyCost(t *testing.T) {
 	if cost, _ := bcrypt.Cost([]byte(before.PasswordHash)); cost != bcrypt.MinCost {
 		t.Fatalf("seed cost = %d, want %d", cost, bcrypt.MinCost)
 	}
+	oldCost := passwordCost
+	passwordCost = 5
+	defer func() { passwordCost = oldCost }()
 
 	resp := doJSON("POST", "/portal/login", map[string]string{
 		"email":    email,
@@ -207,8 +220,8 @@ func TestPortalLoginRehashesLegacyCost(t *testing.T) {
 		SessionEpoch uint64
 	}
 	testDB.Raw("SELECT password_hash, session_epoch FROM customers WHERE id = ?", cid).Scan(&after)
-	if cost, err := bcrypt.Cost([]byte(after.PasswordHash)); err != nil || cost != 12 {
-		t.Fatalf("post-login cost = %d (err %v), want 12", cost, err)
+	if cost, err := bcrypt.Cost([]byte(after.PasswordHash)); err != nil || cost != passwordCost {
+		t.Fatalf("post-login cost = %d (err %v), want %d", cost, err, passwordCost)
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(after.PasswordHash), []byte(password)); err != nil {
 		t.Fatalf("upgraded hash does not verify: %v", err)

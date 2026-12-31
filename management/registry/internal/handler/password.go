@@ -2,8 +2,12 @@ package handler
 
 import "golang.org/x/crypto/bcrypt"
 
-// passwordCost is the bcrypt work factor for newly generated password hashes.
-const passwordCost = 12
+// defaultPasswordCost is the production bcrypt work factor for new hashes.
+const defaultPasswordCost = 12
+
+// passwordCost is overridable in tests (TestMain lowers it to bcrypt.MinCost)
+// so the suite does not pay production bcrypt cost on every login/register.
+var passwordCost = defaultPasswordCost
 
 // hashPassword hashes a plaintext password with the current bcrypt cost.
 func hashPassword(pw string) (string, error) {
