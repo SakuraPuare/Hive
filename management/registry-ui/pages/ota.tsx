@@ -253,7 +253,7 @@ export default function OtaPage() {
           title={`${t('rollout')} v${ro.version}`}
           description={ro.note || `ID #${ro.id}`}
           actions={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="ghost" size="sm" onClick={() => setDetail(null)}>
                 <ChevronLeft className="mr-1 h-4 w-4" /> {tCommon('back')}
               </Button>
@@ -353,7 +353,7 @@ export default function OtaPage() {
         title={t('title')}
         description={t('description')}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <OTAStorageManager canWrite={user.can('ota:write')} onCleaned={fetchRollouts} />
             {user.can('ota:write') && (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
@@ -436,7 +436,7 @@ export default function OtaPage() {
 
       {/* Create rollout dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent size="lg">
           <DialogHeader><DialogTitle>{t('createRollout')}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
@@ -547,7 +547,7 @@ function OTAStorageManager({ canWrite, onCleaned }: { canWrite: boolean; onClean
   return <>
     <Button variant="outline" size="sm" onClick={() => { setOpen(true); setResult(null); void inspect(false); }}>{t('storageManage')}</Button>
     <Dialog open={open} onOpenChange={(value) => { if (!busy) setOpen(value); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent size="lg">
         <DialogHeader><DialogTitle>{t('storageManage')}</DialogTitle></DialogHeader>
         {report && <div className="space-y-4 text-sm">
           <p>{report.retention_days > 0 ? t('storagePolicy', { days: report.retention_days, versions: report.keep_latest }) : t('storageDisabled')}</p>
@@ -586,7 +586,7 @@ function AssignDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent size="md">
         <DialogHeader><DialogTitle>{t('assignNodes')}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">

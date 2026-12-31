@@ -4,6 +4,11 @@ import userEvent from '@testing-library/user-event';
 import PortalTicketsPage from '@/pages/portal/tickets';
 import { mockRouter } from '@/test/setup';
 
+function setEditorHtml(editor: HTMLElement, html: string) {
+  editor.innerHTML = html;
+  fireEvent.input(editor);
+}
+
 const mockCustomer = { id: 1, email: 'test@example.com', nickname: 'Test', status: 'active', created_at: '' };
 const mockUseCustomer = vi.fn();
 
@@ -137,7 +142,8 @@ describe('PortalTicketsPage', () => {
 
     // Dialog should be open
     expect(screen.getByPlaceholderText('portal.subjectPlaceholder')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('portal.contentPlaceholder')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'portal.content' })).toBeInTheDocument();
+    expect(screen.getByText('portal.contentPlaceholder')).toBeInTheDocument();
   });
 
   it('submits new ticket and reloads list', async () => {
@@ -157,13 +163,16 @@ describe('PortalTicketsPage', () => {
     fireEvent.click(screen.getByText('portal.newTicket'));
 
     await user.type(screen.getByPlaceholderText('portal.subjectPlaceholder'), 'New Issue');
-    await user.type(screen.getByPlaceholderText('portal.contentPlaceholder'), 'Description of the issue');
+    setEditorHtml(
+      screen.getByRole('textbox', { name: 'portal.content' }),
+      '<p>Description of the issue</p>',
+    );
 
     fireEvent.click(screen.getByText('portal.submit'));
 
     await waitFor(() => {
       expect(mockPortalCreateTicket).toHaveBeenCalledWith({
-        requestBody: { subject: 'New Issue', content: 'Description of the issue' },
+        requestBody: { subject: 'New Issue', content: '<p>Description of the issue</p>' },
       });
     });
 
@@ -187,7 +196,7 @@ describe('PortalTicketsPage', () => {
     fireEvent.click(screen.getByText('portal.newTicket'));
 
     await user.type(screen.getByPlaceholderText('portal.subjectPlaceholder'), 'X');
-    await user.type(screen.getByPlaceholderText('portal.contentPlaceholder'), 'Y');
+    setEditorHtml(screen.getByRole('textbox', { name: 'portal.content' }), '<p>Y</p>');
 
     fireEvent.click(screen.getByText('portal.submit'));
 
@@ -211,6 +220,56 @@ describe('PortalTicketsPage', () => {
     // submit text is wrapped in a <span> (M3 state-layer); query the button
     const submitBtn = screen.getByRole('button', { name: 'portal.submit' });
     expect(submitBtn).toBeDisabled();
+  });
+
+  it('keeps submit disabled when the rich text body is empty', async () => {
+    mockUseCustomer.mockReturnValue({ customer: mockCustomer, subscriptions: [], loading: false });
+    mockPortalTickets.mockResolvedValueOnce({ items: [] });
+
+    render(<PortalTicketsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('portal.noTickets')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('portal.newTicket'));
+    fireEvent.change(screen.getByPlaceholderText('portal.subjectPlaceholder'), {
+      target: { value: 'Subject only' },
+    });
+    setEditorHtml(screen.getByRole('textbox', { name: 'portal.content' }), '<p><br></p>');
+
+    expect(screen.getByRole('button', { name: 'portal.submit' })).toBeDisabled();
+  });
+
+  it('clears the rich text editor when the draft is discarded', async () => {
+    mockUseCustomer.mockReturnValue({ customer: mockCustomer, subscriptions: [], loading: false });
+    mockPortalTickets.mockResolvedValueOnce({ items: [] });
+
+    render(<PortalTicketsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('portal.noTickets')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('portal.newTicket'));
+    fireEvent.change(screen.getByPlaceholderText('portal.subjectPlaceholder'), {
+      target: { value: 'Discard me' },
+    });
+    setEditorHtml(screen.getByRole('textbox', { name: 'portal.content' }), '<p>Body</p>');
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    await waitFor(() => {
+      expect(screen.getByText('portal.discardDraftTitle')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('portal.discardDraft'));
+
+    await waitFor(() => {
+      expect(screen.queryByText('portal.discardDraftTitle')).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('portal.newTicket'));
+    const editor = screen.getByRole('textbox', { name: 'portal.content' });
+    expect(editor.innerHTML).toBe('');
   });
 
   it('renders table headers', async () => {

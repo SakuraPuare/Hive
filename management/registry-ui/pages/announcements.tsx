@@ -435,7 +435,7 @@ export default function AnnouncementsPage() {
 
       {/* ── Pagination ── */}
       {Math.ceil(total / limit) > 1 && (
-        <div className="flex items-center justify-between gap-3 animate-slide-up" style={{ animationDelay: '120ms' }}>
+        <div className="flex flex-wrap items-center justify-between gap-3 animate-slide-up" style={{ animationDelay: '120ms' }}>
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">{tCommon('perPage')}</span>
             <Select

@@ -98,7 +98,7 @@ export function SshCommandsDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+        <div className="space-y-4 pr-1">
           {groups.map(({ node, commands }) => (
             <section key={node.mac ?? node.hostname ?? 'node'}>
               <div className="mb-1.5 flex items-baseline gap-2">

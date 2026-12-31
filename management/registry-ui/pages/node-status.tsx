@@ -353,7 +353,7 @@ export default function NodeStatusPage() {
         <div
           role="radiogroup"
           aria-label={t('filterLabel')}
-          className="flex rounded-xl border bg-card isolate text-sm"
+          className="flex max-w-full overflow-x-auto rounded-xl border bg-card isolate text-sm"
         >
           {FILTER_KEYS.map((f, idx) => {
             const selected = filter === f;
@@ -369,7 +369,7 @@ export default function NodeStatusPage() {
                 onClick={() => setFilter(f)}
                 onKeyDown={(e) => onFilterKeyDown(e, idx)}
                 className={[
-                  'state-layer min-h-12 px-4 text-sm font-500 transition-colors first:rounded-l-xl last:rounded-r-xl',
+                  'state-layer min-h-12 shrink-0 whitespace-nowrap px-4 text-sm font-500 transition-colors first:rounded-l-xl last:rounded-r-xl',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-inset',
                   selected
                     ? 'bg-md-secondary-container text-md-on-secondary-container'

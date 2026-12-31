@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import PortalTicketDetailPage from '@/pages/portal/tickets/[id]';
 import { mockRouter } from '@/test/setup';
+
+function setEditorHtml(editor: HTMLElement, html: string) {
+  editor.innerHTML = html;
+  fireEvent.input(editor);
+}
 
 const mockCustomer = { id: 1, email: 'test@example.com', nickname: 'Test', status: 'active', created_at: '' };
 const mockUseCustomer = vi.fn();
@@ -113,8 +117,9 @@ describe('PortalTicketDetailPage', () => {
     render(<PortalTicketDetailPage />);
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('portal.replyPlaceholder')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'portal.replyContentLabel' })).toBeInTheDocument();
     });
+    expect(screen.getByText('portal.replyPlaceholder')).toBeInTheDocument();
   });
 
   it('hides reply form for closed tickets', async () => {
@@ -130,7 +135,7 @@ describe('PortalTicketDetailPage', () => {
     await waitFor(() => {
       expect(screen.getByText('portal.statusClosed')).toBeInTheDocument();
     });
-    expect(screen.queryByPlaceholderText('portal.replyPlaceholder')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'portal.replyContentLabel' })).not.toBeInTheDocument();
   });
 
   it('sends reply and reloads ticket', async () => {
@@ -146,18 +151,23 @@ describe('PortalTicketDetailPage', () => {
     mockPortalReplyTicket.mockResolvedValueOnce({ status: 'ok' }); // reply
     mockPortalGetTicket.mockResolvedValueOnce(updatedTicket); // reload
 
-    const user = userEvent.setup();
     render(<PortalTicketDetailPage />);
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('portal.replyPlaceholder')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'portal.replyContentLabel' })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByPlaceholderText('portal.replyPlaceholder'), 'My reply');
+    setEditorHtml(
+      screen.getByRole('textbox', { name: 'portal.replyContentLabel' }),
+      '<p>My reply</p>',
+    );
     fireEvent.click(screen.getByText('portal.reply'));
 
     await waitFor(() => {
-      expect(mockPortalReplyTicket).toHaveBeenCalledWith({ id: 42, requestBody: { content: 'My reply' } });
+      expect(mockPortalReplyTicket).toHaveBeenCalledWith({
+        id: 42,
+        requestBody: { content: '<p>My reply</p>' },
+      });
     });
 
     await waitFor(() => {
@@ -170,14 +180,16 @@ describe('PortalTicketDetailPage', () => {
     mockPortalGetTicket.mockResolvedValueOnce(mockTicketDetail);
     mockPortalReplyTicket.mockRejectedValueOnce({ error: 'Server error' });
 
-    const user = userEvent.setup();
     render(<PortalTicketDetailPage />);
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('portal.replyPlaceholder')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'portal.replyContentLabel' })).toBeInTheDocument();
     });
 
-    await user.type(screen.getByPlaceholderText('portal.replyPlaceholder'), 'test');
+    setEditorHtml(
+      screen.getByRole('textbox', { name: 'portal.replyContentLabel' }),
+      '<p>test</p>',
+    );
     fireEvent.click(screen.getByText('portal.reply'));
 
     await waitFor(() => {
@@ -185,7 +197,7 @@ describe('PortalTicketDetailPage', () => {
     });
   });
 
-  it('reply button is disabled when textarea is empty', async () => {
+  it('reply button is disabled when the editor is empty', async () => {
     mockUseCustomer.mockReturnValue({ customer: mockCustomer, subscriptions: [], loading: false });
     mockPortalGetTicket.mockResolvedValueOnce(mockTicketDetail);
 
@@ -220,6 +232,30 @@ describe('PortalTicketDetailPage', () => {
     // Back is now a next/link rendering an <a href> rather than a router.push handler
     const backLink = screen.getByText('common.back').closest('a');
     expect(backLink).toHaveAttribute('href', '/portal/tickets');
+  });
+
+  it('renders rich text replies safely', async () => {
+    mockUseCustomer.mockReturnValue({ customer: mockCustomer, subscriptions: [], loading: false });
+    mockPortalGetTicket.mockResolvedValueOnce({
+      ...mockTicketDetail,
+      replies: [
+        {
+          id: 9,
+          author: 'Admin',
+          is_admin: true,
+          content: '<p>Please <strong>reboot</strong></p><script>alert(1)</script>',
+          created_at: '2025-06-01T11:00:00Z',
+        },
+      ],
+    });
+
+    render(<PortalTicketDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('reboot')).toBeInTheDocument();
+    });
+    expect(screen.getByText('reboot').tagName).toBe('STRONG');
+    expect(document.querySelector('script')).toBeNull();
   });
 
   it('renders author names in replies', async () => {

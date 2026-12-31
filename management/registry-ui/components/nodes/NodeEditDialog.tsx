@@ -157,8 +157,9 @@ export function NodeEditDialog({
     <>
       <Dialog open={open} onOpenChange={(o) => { if (!saving) onOpenChange(o); }}>
         <DialogContent
+          size="lg"
           description={t('editNodeDescription')}
-          className="rounded-2xl bg-md-surface-container-low border elevation-3 sm:max-w-lg"
+          className="rounded-2xl bg-md-surface-container-low border elevation-3"
         >
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-600 text-foreground truncate">

@@ -293,12 +293,12 @@ export default function PortalOrdersPage() {
 
       {/* Pagination footer: total count always visible; nav buttons only when multi-page */}
       {!loading && !error && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
             {t('showingOrders', { count: orders.length, total })}
           </span>
           {totalPages > 1 && (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
                 {t('prevPage')}
               </Button>

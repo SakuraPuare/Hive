@@ -37,7 +37,21 @@
     "perPage": "每页",
     "confirm": "确认",
     "customerSubscription": "客户订阅链接",
-    "customerSubscriptionHint": "先从客户详情复制订阅链接。生成的配置使用该客户的流量和有效期，且只包含套餐允许的节点。"
+    "customerSubscriptionHint": "先从客户详情复制订阅链接。生成的配置使用该客户的流量和有效期，且只包含套餐允许的节点。",
+    "richText": {
+      "bold": "加粗",
+      "italic": "斜体",
+      "underline": "下划线",
+      "strike": "删除线",
+      "bulletList": "无序列表",
+      "orderedList": "有序列表",
+      "quote": "引用",
+      "code": "行内代码",
+      "link": "插入链接",
+      "linkPrompt": "输入链接地址（https://…）",
+      "clearFormatting": "清除格式",
+      "editorLabel": "富文本编辑器"
+    }
   },
   "auth": {
     "checkingAuth": "正在验证身份…",

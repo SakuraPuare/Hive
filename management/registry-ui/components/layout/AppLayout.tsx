@@ -78,7 +78,7 @@ function UserBadge() {
       </DropdownMenu>
 
       <Dialog open={confirmOpen} onOpenChange={(o) => !loggingOut && setConfirmOpen(o)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent size="md" stickyHeaderFooter>
           <DialogHeader>
             <DialogTitle>{tCommon('confirmLogoutTitle')}</DialogTitle>
             <DialogDescription>{tCommon('confirmLogoutMessage')}</DialogDescription>
@@ -129,7 +129,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         >
           {tCommon('skipToContent')}
         </a>
-        <div className="flex h-screen overflow-hidden bg-background">
+        <div className="flex h-dvh overflow-hidden bg-background">
           <Sidebar />
           <SidebarDrawer
             open={navOpen}

@@ -71,7 +71,7 @@ export function PageHeader({
         <div className="min-w-0 space-y-0.5">
           <h1
             id={titleId}
-            className="font-display text-2xl font-600 leading-tight tracking-tight text-foreground"
+            className="break-words font-display text-2xl font-600 leading-tight tracking-tight text-foreground"
           >
             {title}
           </h1>

@@ -99,7 +99,7 @@ function PromoForm({
           ? <p id="pc-code-err" role="alert" className="text-xs text-md-error">{errors.code}</p>
           : <p id="pc-code-help" className="text-xs text-muted-foreground">{t('codeHelp')}</p>}
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="pc-pct" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('discountPct')}</Label>
           <Input id="pc-pct" type="number" min="0" max="100" step="1" value={form.discount_pct}
@@ -131,7 +131,7 @@ function PromoForm({
           className={inputCls} />
         {errors.max_uses && <p id="pc-max-err" role="alert" className="text-xs text-md-error">{errors.max_uses}</p>}
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="pc-from" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('validFrom')}</Label>
           <Input id="pc-from" type="datetime-local" value={form.valid_from}
@@ -577,7 +577,8 @@ export default function PromoCodesPage() {
       {/* ── Create dialog ── */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent
-          className="rounded-2xl elevation-3 bg-md-surface-container-low border-0 sm:max-w-md"
+          size="md"
+          className="rounded-2xl elevation-3 bg-md-surface-container-low border-0"
           pending={creating}
           closeLabel={tCommon('cancel')}
         >
@@ -609,7 +610,8 @@ export default function PromoCodesPage() {
       {/* ── Edit dialog ── */}
       <Dialog open={!!editTarget} onOpenChange={(open) => { if (!open && !editing) setEditTarget(null); }}>
         <DialogContent
-          className="rounded-2xl elevation-3 bg-md-surface-container-low border-0 sm:max-w-md"
+          size="md"
+          className="rounded-2xl elevation-3 bg-md-surface-container-low border-0"
           pending={editing}
           closeLabel={tCommon('cancel')}
         >

@@ -145,7 +145,7 @@ function SidebarContent({ onNavigate }: SidebarContentProps) {
 /** Static navigation rail. Visible at lg+ only; below lg use <SidebarDrawer>. */
 export function Sidebar() {
   return (
-    <aside className="hidden h-screen w-60 shrink-0 flex-col border-r bg-card lg:flex">
+    <aside className="hidden h-dvh w-60 shrink-0 flex-col border-r bg-card lg:flex">
       <SidebarContent />
     </aside>
   );

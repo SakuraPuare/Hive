@@ -7,7 +7,9 @@ import { getErrorMessage } from '@/lib/i18n';
 import { useCurrentUser } from '@/lib/auth';
 import { useFormat } from '@/lib/format';
 import { Card, CardContent } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
+import { RichTextEditor } from '@/components/ui/rich-text-editor';
+import { RichTextContent } from '@/components/ui/rich-text-content';
+import { isRichTextEmpty, normalizeRichText } from '@/lib/rich-text';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -90,11 +92,13 @@ export default function TicketDetailPage() {
   const [sendError, setSendError] = useState('');
 
   async function handleReply() {
-    if (!ticket || !replyContent.trim()) return;
+    if (!ticket || isRichTextEmpty(replyContent)) return;
+    const content = normalizeRichText(replyContent);
+    if (!content) return;
     setSending(true);
     setSendError('');
     try {
-      await sessionApi(AdminService.adminReplyTicket({ id: Number(ticket.ticket!.id), requestBody: { content: replyContent.trim() } }));
+      await sessionApi(AdminService.adminReplyTicket({ id: Number(ticket.ticket!.id), requestBody: { content } }));
       setReplyContent('');
       await loadTicket();
       toast.success(t('replySent'));
@@ -270,7 +274,7 @@ export default function TicketDetailPage() {
                 style={{ animationDelay: `${i * 40}ms` }}
               >
                 <div
-                  className={`max-w-[75%] rounded-2xl px-4 py-3 ${
+                  className={`max-w-[75%] min-w-0 break-words rounded-2xl px-4 py-3 ${
                     isAdmin
                       ? 'bg-md-primary-container text-md-on-primary-container'
                       : 'bg-md-surface-container-high text-foreground border border-md-outline-variant'
@@ -285,7 +289,7 @@ export default function TicketDetailPage() {
                       {fmt.relative(reply.created_at)}
                     </span>
                   </div>
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{reply.content}</p>
+                  <RichTextContent html={reply.content ?? ''} />
                 </div>
               </div>
             );
@@ -298,18 +302,15 @@ export default function TicketDetailPage() {
       {!isClosed && (
         <Card className="bg-card border rounded-xl animate-slide-up" style={{ animationDelay: '80ms' }}>
           <CardContent className="pt-5 pb-5 px-6 space-y-4">
-            <Textarea
-              aria-label={t('reply')}
+            <RichTextEditor
+              ariaLabel={t('reply')}
               placeholder={t('replyPlaceholder')}
               value={replyContent}
-              onChange={(e) => setReplyContent(e.target.value)}
-              rows={4}
-              busy={sending}
+              onChange={(html) => { setReplyContent(html); if (sendError) setSendError(''); }}
+              minHeight="120px"
+              disabled={sending}
               onSubmit={handleReply}
               submitHint={t('replyShortcutHint')}
-              className="rounded-lg bg-md-surface-container-high border-md-outline-variant
-                focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-0
-                focus-visible:border-md-primary text-sm"
             />
             {sendError && (
               <div
@@ -325,7 +326,7 @@ export default function TicketDetailPage() {
               <Button
                 onClick={handleReply}
                 loading={sending}
-                disabled={!replyContent.trim()}
+                disabled={isRichTextEmpty(replyContent)}
               >
                 {!sending && <Send className="h-4 w-4" aria-hidden="true" />}
                 <span>{sending ? t('sendingReply') : t('reply')}</span>

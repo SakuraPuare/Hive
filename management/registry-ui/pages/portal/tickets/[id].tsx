@@ -9,8 +9,10 @@ import { getErrorMessage } from '@/lib/i18n';
 import type { handler_PortalTicketDetail } from '@/src/generated/client/models/handler_PortalTicketDetail';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
+import { RichTextEditor } from '@/components/ui/rich-text-editor';
+import { RichTextContent } from '@/components/ui/rich-text-content';
 import { useToast } from '@/components/ui/toast';
+import { isRichTextEmpty, normalizeRichText } from '@/lib/rich-text';
 import { PageContainer } from '@/components/ui/page-container';
 import { useFormat } from '@/lib/format';
 import { ArrowLeft, Send, MessageCircle } from 'lucide-react';
@@ -77,13 +79,15 @@ export default function PortalTicketDetailPage() {
   const [sendError, setSendError] = useState('');
 
   const handleReply = useCallback(async () => {
-    if (!ticket || !replyContent.trim() || sending) return;
+    if (!ticket || isRichTextEmpty(replyContent) || sending) return;
+    const content = normalizeRichText(replyContent);
+    if (!content) return;
     setSending(true);
     setSendError('');
     try {
       await portalSessionApi(PortalService.portalReplyTicket({
         id: ticket.ticket!.id!,
-        requestBody: { content: replyContent.trim() },
+        requestBody: { content },
       }));
       setReplyContent('');
       toast.success(t('replySent'));
@@ -198,7 +202,7 @@ export default function PortalTicketDetailPage() {
                 className={`flex ${isAdmin ? 'justify-start' : 'justify-end'} animate-slide-up`}
                 style={{ animationDelay: `${i * 40}ms` }}
               >
-                <div className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 ${
+                <div className={`max-w-[85%] sm:max-w-[75%] min-w-0 break-words rounded-2xl px-4 py-3 ${
                   isAdmin
                     ? 'bg-md-surface-container-high text-foreground'
                     : 'bg-md-primary text-md-on-primary'
@@ -213,7 +217,7 @@ export default function PortalTicketDetailPage() {
                       {fmt.relative(reply.created_at)}
                     </time>
                   </div>
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{reply.content}</p>
+                  <RichTextContent html={reply.content ?? ''} />
                 </div>
               </div>
             );
@@ -239,25 +243,26 @@ export default function PortalTicketDetailPage() {
         <Card className="rounded-xl border bg-card animate-slide-up">
           <CardContent className="pt-5 space-y-3">
             <label htmlFor="reply-content" className="sr-only">{t('replyContentLabel')}</label>
-            <Textarea
+            <RichTextEditor
               id="reply-content"
               placeholder={t('replyPlaceholder')}
+              ariaLabel={t('replyContentLabel')}
               value={replyContent}
-              onChange={(e) => { setReplyContent(e.target.value); if (sendError) setSendError(''); }}
-              minRows={4}
+              onChange={(html) => { setReplyContent(html); if (sendError) setSendError(''); }}
+              minHeight="120px"
               maxLength={2000}
-              showCount
-              busy={sending}
-              errorText={sendError || undefined}
+              disabled={sending}
               submitHint={t('replyShortcut')}
               onSubmit={handleReply}
-              className="focus-visible:ring-md-primary"
             />
+            {sendError && (
+              <p role="alert" className="text-xs text-md-error">{sendError}</p>
+            )}
             <div className="flex justify-end">
               <Button
                 onClick={handleReply}
                 loading={sending}
-                disabled={!replyContent.trim()}
+                disabled={isRichTextEmpty(replyContent)}
               >
                 {!sending && <Send className="h-4 w-4" aria-hidden="true" />}
                 {t('reply')}

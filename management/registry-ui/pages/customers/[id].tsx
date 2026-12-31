@@ -394,8 +394,8 @@ export default function CustomerDetail() {
           </Card>
           {/* ── Subscriptions Card ── */}
           <Card className="rounded-xl border bg-card animate-slide-up" style={{ animationDelay: '80ms' }}>
-            <CardHeader className="flex flex-row items-center justify-between pb-4">
-              <div className="flex items-baseline gap-2">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-4">
+              <div className="flex min-w-0 items-baseline gap-2">
                 <CardTitle className="font-display text-base font-600 text-muted-foreground uppercase tracking-wide">
                   {t('subscriptions')}
                 </CardTitle>
@@ -405,7 +405,7 @@ export default function CustomerDetail() {
                   </span>
                 )}
               </div>
-              <Button onClick={() => { setSubError(''); setSubOpen(true); }}>
+              <Button className="shrink-0" onClick={() => { setSubError(''); setSubOpen(true); }}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>{t('createSubscription')}</span>
               </Button>

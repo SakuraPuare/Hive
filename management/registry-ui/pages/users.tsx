@@ -591,7 +591,7 @@ export default function UsersPage() {
 
       {/* ── 创建用户弹窗 ── */}
       <Dialog open={createOpen} onOpenChange={handleCreateOpenChange}>
-        <DialogContent className="rounded-2xl border bg-card elevation-3 sm:max-w-md animate-scale-in">
+        <DialogContent size="md" className="rounded-2xl border bg-card elevation-3 animate-scale-in">
           <DialogHeader className="pb-2">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-md-primary-container">
@@ -697,7 +697,7 @@ export default function UsersPage() {
           }
         }}
       >
-        <DialogContent className="rounded-2xl border bg-card elevation-3 sm:max-w-md animate-scale-in">
+        <DialogContent size="md" className="rounded-2xl border bg-card elevation-3 animate-scale-in">
           <DialogHeader className="pb-2">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-md-secondary-container">
@@ -757,7 +757,7 @@ export default function UsersPage() {
 
       {/* ── 编辑角色弹窗 ── */}
       <Dialog open={rolesOpen} onOpenChange={(open) => { if (!open && !savingRoles) setRolesOpen(false); }}>
-        <DialogContent className="rounded-2xl border bg-card elevation-3 sm:max-w-md animate-scale-in">
+        <DialogContent size="md" className="rounded-2xl border bg-card elevation-3 animate-scale-in">
           <DialogHeader className="pb-2">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-md-tertiary-container">
@@ -769,7 +769,7 @@ export default function UsersPage() {
             </div>
             <DialogDescription className="sr-only">{t('editRolesDesc')}</DialogDescription>
           </DialogHeader>
-          <div className="flex items-center justify-between px-1 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
             <span className="text-xs text-muted-foreground">
               {t('rolesSelectedCount', { count: selectedRoles.length })}
             </span>

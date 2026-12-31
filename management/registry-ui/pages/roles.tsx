@@ -310,15 +310,15 @@ export default function RolesPage() {
                 style={{ animationDelay: `${i * 60}ms` }}
               >
                 {/* Card header row */}
-                <CardHeader className="flex flex-row items-center justify-between gap-4 px-5 py-4 border-b border-border bg-md-surface-container-high/40">
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center justify-center size-8 rounded-lg bg-md-secondary-container text-md-on-secondary-container">
+                <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-border bg-md-surface-container-high/40">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2.5 sm:gap-3">
+                    <div className="flex shrink-0 items-center justify-center size-8 rounded-lg bg-md-secondary-container text-md-on-secondary-container">
                       <KeyRound className="size-4" aria-hidden="true" />
                     </div>
                     {/* h2 for proper heading hierarchy under the page h1 */}
                     <h2
                       id={roleHeadingId}
-                      className="font-display text-base font-600 text-foreground"
+                      className="min-w-0 truncate font-display text-base font-600 text-foreground"
                     >
                       {role.name}
                     </h2>
@@ -346,6 +346,7 @@ export default function RolesPage() {
                   </div>
                   {canWrite && (
                     <Button
+                      className="shrink-0"
                       onClick={() => handleSaveClick(role)}
                       disabled={!dirty}
                       loading={saving === rid}

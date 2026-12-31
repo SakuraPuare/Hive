@@ -666,7 +666,7 @@ export default function Subscriptions() {
 
       {user?.can('subscription:read') && (
         <div className="space-y-4 animate-slide-up" style={{ animationDelay: '110ms' }}>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-600 text-foreground">{t('relayNodes')}</h2>
               <p className="text-xs text-muted-foreground">{t('relayNodesDesc')}</p>
@@ -874,7 +874,7 @@ export default function Subscriptions() {
       {user?.can('subscription:read') && (
         <div className="space-y-4 animate-slide-up" style={{ animationDelay: '120ms' }}>
           {/* Section toolbar */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-xl font-600 text-foreground">{t('subscriptionGroups')}</h2>
             <div className="flex gap-2">
               <Button
@@ -967,7 +967,7 @@ export default function Subscriptions() {
               )}
             </div>
           ) : (
-            <div className="rounded-xl border overflow-hidden bg-card">
+            <div className="rounded-xl border overflow-x-auto bg-card">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-md-surface-container-high">
@@ -1191,7 +1191,8 @@ export default function Subscriptions() {
       <Dialog open={!!editGroup} onOpenChange={(open) => { if (!open) setEditGroup(null); }}>
         <DialogContent
           description={t('editGroupNodesDescription')}
-          className="max-w-lg rounded-2xl elevation-3 bg-md-surface-container-low border"
+          size="lg"
+          className="rounded-2xl elevation-3 bg-md-surface-container-low border"
         >
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-600">
@@ -1378,7 +1379,8 @@ export default function Subscriptions() {
       <Dialog open={relayDialogOpen} onOpenChange={setRelayDialogOpen}>
         <DialogContent
           description={t('relayNodeDialogDescription')}
-          className="max-w-lg rounded-2xl elevation-3 bg-md-surface-container-low border"
+          size="lg"
+          className="rounded-2xl elevation-3 bg-md-surface-container-low border"
         >
           <DialogHeader>
             <DialogTitle className="font-display text-xl font-600">

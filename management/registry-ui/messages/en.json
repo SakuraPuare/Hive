@@ -37,7 +37,21 @@
     "perPage": "Per page",
     "confirm": "Confirm",
     "customerSubscription": "Customer subscription link",
-    "customerSubscriptionHint": "Paste a subscription link from the customer details. Exported configurations use this subscription’s quota and expiry and only include nodes allowed by its plan."
+    "customerSubscriptionHint": "Paste a subscription link from the customer details. Exported configurations use this subscription’s quota and expiry and only include nodes allowed by its plan.",
+    "richText": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "strike": "Strikethrough",
+      "bulletList": "Bulleted list",
+      "orderedList": "Numbered list",
+      "quote": "Quote",
+      "code": "Inline code",
+      "link": "Insert link",
+      "linkPrompt": "Enter a URL (https://…)",
+      "clearFormatting": "Clear formatting",
+      "editorLabel": "Rich text editor"
+    }
   },
   "auth": {
     "checkingAuth": "Checking authentication…",

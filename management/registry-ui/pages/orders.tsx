@@ -255,7 +255,7 @@ export default function OrdersPage() {
 
       {/* ── Toolbar: status filter ── */}
       <div
-        className="flex items-center gap-3 animate-slide-up"
+        className="flex flex-wrap items-center gap-3 animate-slide-up"
         style={{ animationDelay: '60ms' }}
       >
         <label htmlFor="order-status-filter" className="text-sm font-medium text-muted-foreground">
@@ -472,7 +472,7 @@ export default function OrdersPage() {
       {(refreshing || (!loading && total > 0)) && (
         <nav
           aria-label={t('paginationLabel')}
-          className="flex items-center justify-between gap-4 animate-slide-up"
+          className="flex flex-wrap items-center justify-between gap-4 animate-slide-up"
           style={{ animationDelay: '140ms' }}
         >
           <p className="text-sm text-muted-foreground" aria-live="polite">

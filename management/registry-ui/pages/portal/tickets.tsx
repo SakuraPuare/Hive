@@ -10,8 +10,9 @@ import { useFormat } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { useToast } from '@/components/ui/toast';
+import { isRichTextEmpty, normalizeRichText } from '@/lib/rich-text';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -125,7 +126,7 @@ export default function PortalTicketsPage() {
   // Unsaved-changes guard: show AlertDialog before discarding draft
   const [showDiscard, setShowDiscard] = useState(false);
 
-  const hasDraft = newSubject.trim() !== '' || newContent.trim() !== '';
+  const hasDraft = newSubject.trim() !== '' || !isRichTextEmpty(newContent);
 
   function resetDraft() {
     setNewSubject('');
@@ -160,12 +161,15 @@ export default function PortalTicketsPage() {
 
   async function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!newSubject.trim() || !newContent.trim()) return;
+    const subject = newSubject.trim();
+    if (!subject || isRichTextEmpty(newContent)) return;
+    const content = normalizeRichText(newContent);
+    if (!content) return;
     setSubmitting(true);
     setSubmitError('');
     try {
       await portalSessionApi(PortalService.portalCreateTicket({
-        requestBody: { subject: newSubject.trim(), content: newContent.trim() },
+        requestBody: { subject, content },
       }));
       setShowNew(false);
       resetDraft();
@@ -376,7 +380,7 @@ export default function PortalTicketsPage() {
       {/* ── New ticket dialog ─────────────────────────────────── */}
       <Dialog open={showNew} onOpenChange={handleDialogOpenChange}>
         <DialogContent
-          size="md"
+          size="xl"
           pending={submitting}
           className="rounded-2xl border bg-card elevation-3 animate-scale-in"
         >
@@ -408,16 +412,18 @@ export default function PortalTicketsPage() {
                   {t('content')}
                   <span className="text-md-error" aria-hidden="true">*</span>
                 </Label>
-                <Textarea
+                <RichTextEditor
                   id="new-content"
-                  required
                   value={newContent}
-                  onChange={(e) => setNewContent(e.target.value)}
+                  onChange={setNewContent}
                   onSubmit={() => handleSubmit()}
                   submitHint={t('submitHint')}
                   placeholder={t('contentPlaceholder')}
-                  minRows={5}
-                  className="rounded-lg bg-md-surface-container-high border focus-visible:ring-md-primary"
+                  ariaLabel={t('content')}
+                  minHeight="220px"
+                  maxLength={5000}
+                  disabled={submitting}
+                  className="min-w-0"
                 />
               </div>
 
@@ -449,7 +455,7 @@ export default function PortalTicketsPage() {
                 size="lg"
                 className="h-11"
                 loading={submitting}
-                disabled={!newSubject.trim() || !newContent.trim()}
+                disabled={!newSubject.trim() || isRichTextEmpty(newContent)}
               >
                 <span>{submitting ? t('submitting') : t('submit')}</span>
               </Button>

@@ -329,7 +329,7 @@ export default function TicketsPage() {
 
       {/* ── Pagination ── */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between gap-3 animate-slide-up"
+        <div className="flex flex-wrap items-center justify-between gap-3 animate-slide-up"
           style={{ animationDelay: '120ms' }}>
           {/* Per-page selector */}
           <div className="flex items-center gap-2">

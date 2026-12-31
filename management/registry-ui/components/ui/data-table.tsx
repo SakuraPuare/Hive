@@ -383,7 +383,7 @@ export function DataTable<TData extends RowData>({
           role="region"
           aria-live="polite"
           aria-label={batchRegionLabel}
-          className="flex items-center gap-3 rounded-xl bg-md-primary-container text-md-on-primary-container px-4 py-2.5 animate-slide-up"
+          className="flex flex-wrap items-center gap-3 rounded-xl bg-md-primary-container text-md-on-primary-container px-4 py-2.5 animate-slide-up"
         >
           <Badge variant="outline" className="rounded-full border-md-on-primary-container/30 bg-transparent text-md-on-primary-container font-display font-600">
             {renderSelectedCount ? renderSelectedCount(selectedCount) : `${selectedCount} selected`}
@@ -396,7 +396,7 @@ export function DataTable<TData extends RowData>({
           >
             {clearSelectionLabel}
           </Button>
-          <div className="flex gap-2 ml-auto">
+          <div className="flex flex-wrap gap-2 ml-auto">
             {batchActions}
           </div>
         </div>

@@ -78,6 +78,18 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
     return () => router.events?.off('routeChangeComplete', close);
   }, [router.events]);
 
+  // Close the mobile menu when the viewport reaches the xl desktop breakpoint
+  // so the body scroll lock cannot linger after the panel is hidden.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width:1280px)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) setMobileOpen(false);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   async function confirmLogout() {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
@@ -115,7 +127,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
               </div>
               <span className="font-display text-base font-600 tracking-tight text-foreground">{t('brand')}</span>
             </Link>
-            <nav className="hidden lg:flex items-center gap-0.5" aria-label={t('brand')}>
+            <nav className="hidden xl:flex items-center gap-0.5" aria-label={t('brand')}>
               {navItems.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
@@ -137,19 +149,19 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
 
           {/* Right side — order mirrors admin AppLayout: locale, color, theme, user */}
           <div className="flex items-center gap-2">
-            <div className="hidden lg:block">
+            <div className="hidden xl:block">
               <LocaleToggle groupLabel={t('language')} />
             </div>
             <ThemeColorPicker />
             <ThemeToggle />
             {/* User dropdown (desktop) */}
             {loading ? (
-              <div className="hidden lg:flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3" aria-hidden="true">
+              <div className="hidden xl:flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3" aria-hidden="true">
                 <div className="h-8 w-8 animate-pulse rounded-full bg-md-surface-container-high" />
                 <div className="h-3.5 w-20 animate-pulse rounded-full bg-md-surface-container-high" />
               </div>
             ) : customer ? (
-              <div className="hidden lg:block">
+              <div className="hidden xl:block">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
@@ -190,7 +202,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
             {/* Mobile hamburger */}
             <button
               type="button"
-              className="state-layer lg:hidden flex items-center justify-center h-12 w-12 rounded-full text-md-on-surface-variant transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-md-surface"
+              className="state-layer xl:hidden flex items-center justify-center h-12 w-12 rounded-full text-md-on-surface-variant transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-md-primary focus-visible:ring-offset-2 focus-visible:ring-offset-md-surface"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label={mobileOpen ? t('closeMenu') : t('openMenu')}
               aria-expanded={mobileOpen}
@@ -206,13 +218,13 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
           <>
             <div
               aria-hidden="true"
-              className="fixed inset-x-0 bottom-0 top-16 z-40 bg-md-scrim/30 lg:hidden"
+              className="fixed inset-x-0 bottom-0 top-16 z-40 bg-md-scrim/30 xl:hidden"
               onClick={() => setMobileOpen(false)}
             />
             <div
               id="portal-mobile-nav"
               ref={mobilePanelRef}
-              className="relative z-50 border-t border-md-outline-variant bg-md-surface lg:hidden animate-slide-up"
+              className="relative z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-md-outline-variant bg-md-surface xl:hidden animate-slide-up"
             >
               <nav className="flex flex-col p-3 space-y-1" aria-label={t('brand')}>
                 {navItems.map(({ href, label, icon: Icon }, i) => (
@@ -238,6 +250,25 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
                 </div>
                 {customer && (
                   <>
+                    <Link
+                      href="/portal/account"
+                      onClick={() => setMobileOpen(false)}
+                      aria-current={isActive('/portal/account') ? 'page' : undefined}
+                      className={cn(
+                        'state-layer flex min-h-12 items-center gap-3 rounded-full px-4 text-sm font-500 transition-colors',
+                        isActive('/portal/account')
+                          ? 'bg-md-secondary-container text-md-on-secondary-container'
+                          : 'text-md-on-surface-variant hover:text-foreground'
+                      )}
+                    >
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-md-primary-container text-md-on-primary-container text-xs font-600">
+                        {initialOf(customer.nickname, customer.email)}
+                      </span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{displayName}</span>
+                        <span className="truncate text-xs font-400 text-muted-foreground">{t('navAccount')}</span>
+                      </span>
+                    </Link>
                     <div className="h-px bg-md-outline-variant mx-1 my-2" />
                     <button
                       type="button"
@@ -259,7 +290,7 @@ function PortalLayoutInner({ children }: { children: React.ReactNode }) {
 
       {/* Logout confirmation */}
       <Dialog open={confirmOpen} onOpenChange={(o) => { if (!isLoggingOut) setConfirmOpen(o); }}>
-        <DialogContent role="alertdialog" showCloseButton={false} className="sm:max-w-md">
+        <DialogContent role="alertdialog" showCloseButton={false} size="md">
           <DialogHeader>
             <DialogTitle>{t('confirmLogoutTitle')}</DialogTitle>
             <DialogDescription>{t('confirmLogoutDesc')}</DialogDescription>

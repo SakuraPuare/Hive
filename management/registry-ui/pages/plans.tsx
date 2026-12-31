@@ -127,7 +127,7 @@ function PlanFormFields({
             className="rounded-lg bg-muted border-border focus-visible:ring-2 focus-visible:ring-md-primary"
           />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <Label htmlFor={`${idPrefix}-traffic`} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('trafficLimit')} ({t('gb')})</Label>
             <Input id={`${idPrefix}-traffic`} type="number" min="0" step="0.1" inputMode="decimal"
@@ -145,7 +145,7 @@ function PlanFormFields({
             <span id={`${idPrefix}-speed-hint`} className="sr-only">{t('mbps')}</span>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <Label htmlFor={`${idPrefix}-devices`} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('deviceLimit')}</Label>
             <Input id={`${idPrefix}-devices`} type="number" min="1" step="1" inputMode="numeric"
@@ -161,7 +161,7 @@ function PlanFormFields({
               className="rounded-lg bg-muted border-border focus-visible:ring-2 focus-visible:ring-md-primary" />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <Label htmlFor={`${idPrefix}-price`} className="text-xs font-500 text-muted-foreground uppercase tracking-wide">{t('price')} ({t('yuan')})</Label>
             <Input id={`${idPrefix}-price`} type="number" min="0" step="0.01" inputMode="decimal"

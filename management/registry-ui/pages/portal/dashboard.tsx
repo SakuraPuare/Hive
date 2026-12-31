@@ -89,7 +89,7 @@ function SubscriptionLinkPair({
       <p className="truncate text-xs text-muted-foreground" title={clashLink}>
         {t('subscriptionLink')}: <code className="font-mono">{clashLink.replace(/^https?:\/\//, '')}</code>
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           type="button"
           variant="outline"
@@ -195,24 +195,24 @@ function SubscriptionCard({ sub, index, onCopied }: { sub: SubWithPlan; index: n
 
       <CardContent className="space-y-5 px-5 pb-5">
         {/* Stats row — tonal container surface */}
-        <div className="grid grid-cols-3 gap-3 rounded-xl bg-md-surface-container p-4">
-          <div className="text-center">
+        <div className="grid grid-cols-1 gap-3 rounded-xl bg-md-surface-container p-4 sm:grid-cols-3">
+          <div className="min-w-0 text-center">
             <Clock className="h-3.5 w-3.5 mx-auto mb-1 text-muted-foreground" aria-hidden="true" />
             <p className="font-display text-xl font-700 text-foreground">
               {daysValue}
             </p>
             <p className="text-xs text-muted-foreground">{daysLabel}</p>
           </div>
-          <div className="text-center">
+          <div className="min-w-0 text-center">
             <Shield className="h-3.5 w-3.5 mx-auto mb-1 text-muted-foreground" aria-hidden="true" />
             <p className="font-display text-xl font-700 text-foreground">
               {sub.device_limit}
             </p>
             <p className="text-xs text-muted-foreground">{t('devices')}</p>
           </div>
-          <div className="text-center">
+          <div className="min-w-0 text-center">
             <Zap className="h-3.5 w-3.5 mx-auto mb-1 text-muted-foreground" aria-hidden="true" />
-            <p className="font-display text-xl font-700 text-foreground">
+            <p className="break-all font-display text-xl font-700 text-foreground">
               {sub.traffic_limit === 0 ? '∞' : totalGB}
             </p>
             <p className="text-xs text-muted-foreground">{t('gb')}</p>

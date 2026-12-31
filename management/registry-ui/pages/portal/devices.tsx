@@ -562,7 +562,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
         title={t('devicesTitle')}
         description={adminMode ? t('devicesDescAdmin') : t('devicesDesc')}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={loadDevices} loading={loading} className="gap-2">
               {!loading && <RefreshCw className="size-4" aria-hidden="true" />}
               {tCommon('refresh')}
@@ -673,7 +673,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
                     <TableCell className="text-sm text-muted-foreground">{d.last_seen ? fmt.dateTime(normalizeUtcTimestamp(d.last_seen)) : '—'}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{d.claimed_at ? fmt.dateTime(normalizeUtcTimestamp(d.claimed_at)) : '—'}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
                         <Button variant="ghost" size="sm" disabled={!d.mac}
                           onClick={() => router.push((adminMode ? '/my-devices/addresses' : '/portal/devices/addresses') + '?mac=' + encodeURIComponent(d.mac!))}>{t('deviceAddresses')}</Button>
                         <Button variant="ghost" size="sm" loading={freeSubBusy === d.mac} disabled={!!freeSubBusy}
@@ -725,7 +725,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
 
       {/* 远程命令对话框 */}
       <Dialog open={!!cmdDevice} onOpenChange={(o) => { if (!o) setCmdDevice(null); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>{t('cmdTitle', { name: cmdDevice?.hostname || cmdDevice?.mac || '' })}</DialogTitle>
           </DialogHeader>
@@ -891,7 +891,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
 
       {/* Mihomo 面板：密钥 + 候选地址 + 实时流量 */}
       <Dialog open={!!dashDevice} onOpenChange={(o) => { if (!o) { setDashDevice(null); setDashInfo(null); setLive(null); setDashError(''); } }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>{t('mihomoPanel')} · {dashDevice?.hostname || dashDevice?.mac || ''}</DialogTitle>
           </DialogHeader>
@@ -981,7 +981,7 @@ export function DevicesPage({ adminMode = false, adminUser = null, adminLoading 
       </Dialog>
 
       <Dialog open={!!freeSub} onOpenChange={(open) => { if (!open) setFreeSub(null); }}>
-        <DialogContent className="max-w-lg">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>{t('freeSubscriptionTitle', { name: freeSub?.device.hostname || freeSub?.device.mac || '' })}</DialogTitle>
           </DialogHeader>
