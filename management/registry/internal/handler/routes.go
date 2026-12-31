@@ -19,9 +19,15 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	forgotPwRL := middleware.NewRateLimiter(3, 1*time.Minute)
 	// First enrollment and safe retries share the same IP rate limit.
 	enrollRL := middleware.NewRateLimiter(20, 1*time.Minute)
+	// Per-account login limits (IP-independent): stop distributed-IP password
+	// spraying against one username/email without locking out a real user.
+	loginAccountRL := middleware.NewRateLimiter(20, 15*time.Minute)
+	portalAccountRL := middleware.NewRateLimiter(20, 15*time.Minute)
 	h.loginRL = loginRL
 	h.forgotPwRL = forgotPwRL
 	h.enrollRL = enrollRL
+	h.loginAccountRL = loginAccountRL
+	h.portalAccountRL = portalAccountRL
 
 	// ── 节点注册（设备端调用，Bearer token 认证）──────────────────────────
 	mux.HandleFunc("POST /nodes/register", h.HandleRegister)
@@ -85,7 +91,7 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/ota/rollouts/{id}/assign", perm("ota:write")(h.HandleAdminAssignOta))
 
 	// ── 管理端登录（Cookie 会话）────────────────────────────────────────────
-	mux.HandleFunc("POST /admin/login", loginRL.Wrap(h.HandleAdminLogin))
+	mux.HandleFunc("POST /admin/login", loginRL.Wrap(h.requireJSON(h.HandleAdminLogin)))
 	mux.HandleFunc("POST /admin/logout", h.HandleAdminLogout)
 
 	// ── 当前用户信息（任意已登录用户）──────────────────────────────────────
@@ -221,13 +227,15 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/risk-events", perm("customer:read")(h.HandleListRiskEvents))
 
 	// ── 客户门户（公开）──────────────────────────────────────────────────────
-	mux.HandleFunc("POST /portal/register", h.HandlePortalRegister)
-	mux.HandleFunc("POST /portal/login", loginRL.Wrap(h.HandlePortalLogin))
+	// Browser-facing credential POSTs require Content-Type: application/json so
+	// a cross-site simple request (text/plain form/fetch) cannot drive them.
+	mux.HandleFunc("POST /portal/register", h.requireJSON(h.HandlePortalRegister))
+	mux.HandleFunc("POST /portal/login", loginRL.Wrap(h.requireJSON(h.HandlePortalLogin)))
 	mux.HandleFunc("POST /portal/logout", h.HandlePortalLogout)
 	mux.HandleFunc("GET /portal/plans", h.HandlePortalPlans)
 	mux.HandleFunc("GET /portal/announcements", h.HandlePortalAnnouncements)
-	mux.HandleFunc("POST /portal/forgot-password", forgotPwRL.Wrap(h.HandleForgotPassword))
-	mux.HandleFunc("POST /portal/reset-password", loginRL.Wrap(h.HandleResetPassword))
+	mux.HandleFunc("POST /portal/forgot-password", forgotPwRL.Wrap(h.requireJSON(h.HandleForgotPassword)))
+	mux.HandleFunc("POST /portal/reset-password", loginRL.Wrap(h.requireJSON(h.HandleResetPassword)))
 
 	// ── 客户门户（需登录）────────────────────────────────────────────────────
 	cust := h.requireCustomer
@@ -275,10 +283,14 @@ func (h *Handler) RegisterRoutes() *http.ServeMux {
 	mux.HandleFunc("GET /prometheus-targets", perm("prometheus:read")(h.HandlePrometheusTargets))
 	mux.HandleFunc("GET /labels", perm("label:read")(h.HandleLabels))
 	mux.HandleFunc("GET /health", h.HandleHealth)
-	mux.Handle("GET /metrics", promhttp.Handler())
+	mux.Handle("GET /metrics", perm("prometheus:read")(promhttp.Handler().ServeHTTP))
 
 	// ── 控制台 Dashboard ─────────────────────────────────────────────────
-	mux.HandleFunc("GET /{$}", h.HandleRoot)
+	mux.HandleFunc("GET /{$}", perm("node:read")(h.HandleRoot))
+
+	// Catch-all: unknown paths and registered paths called with the wrong
+	// method both fall through to the JSON 404 handler (see HandleNotFound).
+	mux.HandleFunc("/", h.HandleNotFound)
 
 	return mux
 }

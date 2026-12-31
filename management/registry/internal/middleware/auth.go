@@ -7,6 +7,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -119,6 +120,15 @@ func IsAutomationRequest(r *http.Request) bool {
 	return automation
 }
 
+// WriteJSONError writes a JSON error envelope with the given status code. Every
+// middleware-level auth failure uses this so clients always receive
+// application/json instead of http.Error's text/plain body.
+func WriteJSONError(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	fmt.Fprintf(w, "{\"error\":%q}\n", msg)
+}
+
 // RequirePerm returns middleware that checks the user has the given permission.
 func (a *Auth) RequirePerm(perm string) func(http.HandlerFunc) http.HandlerFunc {
 	return func(next http.HandlerFunc) http.HandlerFunc {
@@ -129,13 +139,13 @@ func (a *Auth) RequirePerm(perm string) func(http.HandlerFunc) http.HandlerFunc 
 			}
 			username, _, ok := a.ParseSession(r)
 			if !ok {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+				WriteJSONError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 			var uid uint
 			a.DB.Raw("SELECT id FROM users WHERE username = ?", username).Scan(&uid)
 			if uid == 0 {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+				WriteJSONError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
 			perms := store.GetUserPermissions(a.DB, uid)
@@ -145,9 +155,7 @@ func (a *Auth) RequirePerm(perm string) func(http.HandlerFunc) http.HandlerFunc 
 					return
 				}
 			}
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusForbidden)
-			w.Write([]byte(`{"error":"forbidden"}`))
+			WriteJSONError(w, http.StatusForbidden, "forbidden")
 		}
 	}
 }

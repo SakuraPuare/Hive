@@ -360,6 +360,11 @@ func (h *Handler) HandlePortalLogin(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusBadRequest, "required: email, password")
 		return
 	}
+	if h.portalAccountRL != nil && !h.portalAccountRL.AllowKey("acct:portal:"+strings.ToLower(strings.TrimSpace(req.Email))) {
+		w.Header().Set("Retry-After", "900")
+		h.jsonErr(w, http.StatusTooManyRequests, "too many requests, please try again later")
+		return
+	}
 
 	ip := getClientIP(r)
 
@@ -374,18 +379,22 @@ func (h *Handler) HandlePortalLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c.ID == 0 {
+		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(req.Password))
 		store.WriteAuditLog(h.DB, req.Email, "customer_login_fail", "not found", ip)
+		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	}
+	// Check the password before the account-status gate so a wrong password on
+	// a disabled account still returns 401, not a 403 that reveals the account
+	// exists and is disabled.
+	if bcrypt.CompareHashAndPassword([]byte(c.PasswordHash), []byte(req.Password)) != nil {
+		store.WriteAuditLog(h.DB, req.Email, "customer_login_fail", "wrong password", ip)
 		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 	if c.Status != "active" && c.Status != "suspended" {
 		store.WriteAuditLog(h.DB, req.Email, "customer_login_fail", "account disabled", ip)
 		h.jsonErr(w, http.StatusForbidden, "account disabled")
-		return
-	}
-	if bcrypt.CompareHashAndPassword([]byte(c.PasswordHash), []byte(req.Password)) != nil {
-		store.WriteAuditLog(h.DB, req.Email, "customer_login_fail", "wrong password", ip)
-		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 

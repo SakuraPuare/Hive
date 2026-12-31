@@ -79,6 +79,13 @@ func (rl *RateLimiter) allow(ip string) bool {
 	return true
 }
 
+// AllowKey checks the rate limit for an arbitrary caller-chosen key. Keys live
+// in the same window map as client IPs, so callers must namespace them (e.g.
+// "acct:admin:<username>") to keep them distinct from IP keys.
+func (rl *RateLimiter) AllowKey(key string) bool {
+	return rl.allow(key)
+}
+
 // Reset clears all tracked windows. Intended for use in tests so that a
 // shared limiter does not leak state across test cases.
 func (rl *RateLimiter) Reset() {

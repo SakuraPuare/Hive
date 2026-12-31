@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"mime"
 	"net/http"
 	"reflect"
 
@@ -24,9 +25,11 @@ type Handler struct {
 
 	// Rate limiters, populated by RegisterRoutes. Exposed so tests can reset
 	// their shared state between cases.
-	loginRL    *middleware.RateLimiter
-	forgotPwRL *middleware.RateLimiter
-	enrollRL   *middleware.RateLimiter
+	loginRL         *middleware.RateLimiter
+	forgotPwRL      *middleware.RateLimiter
+	enrollRL        *middleware.RateLimiter
+	loginAccountRL  *middleware.RateLimiter
+	portalAccountRL *middleware.RateLimiter
 }
 
 // ResetRateLimiters clears the request windows of all rate limiters. Intended
@@ -41,6 +44,38 @@ func (h *Handler) ResetRateLimiters() {
 	if h.enrollRL != nil {
 		h.enrollRL.Reset()
 	}
+	if h.loginAccountRL != nil {
+		h.loginAccountRL.Reset()
+	}
+	if h.portalAccountRL != nil {
+		h.portalAccountRL.Reset()
+	}
+}
+
+// requireJSON rejects browser-facing auth POSTs that do not declare a JSON
+// body. Requiring application/json (with optional media-type parameters such
+// as charset) forces a CORS preflight on cross-site fetch() and blocks simple
+// text/plain form posts, closing the login-CSRF vector that content-type
+// agnostic handlers allow.
+func (h *Handler) requireJSON(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			h.jsonErr(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+			return
+		}
+		next(w, r)
+	}
+}
+
+// HandleNotFound is the catch-all for unregistered paths. Registered as "/" so
+// unknown paths return the same JSON error envelope instead of the mux's
+// default text/plain 404. Because "/" is less specific than every method+path
+// pattern, requests to a registered path with the wrong method fall through
+// here too, returning 404 instead of ServeMux's text/plain 405 with an Allow
+// header (which leaked which methods exist on a path).
+func (h *Handler) HandleNotFound(w http.ResponseWriter, r *http.Request) {
+	h.jsonErr(w, http.StatusNotFound, "not found")
 }
 
 func (h *Handler) jsonOK(w http.ResponseWriter, v any) {

@@ -31,11 +31,11 @@ func ValidServerCredential(db *gorm.DB, r *http.Request) (bool, error) {
 func (a *Auth) RequireServerAuth(w http.ResponseWriter, r *http.Request) bool {
 	ok, err := ValidServerCredential(a.DB, r)
 	if err != nil {
-		http.Error(w, `{"error":"server authentication unavailable"}`, http.StatusServiceUnavailable)
+		WriteJSONError(w, http.StatusServiceUnavailable, "server authentication unavailable")
 		return false
 	}
 	if !ok {
-		http.Error(w, `{"error":"trusted server credential required"}`, http.StatusUnauthorized)
+		WriteJSONError(w, http.StatusUnauthorized, "trusted server credential required")
 		return false
 	}
 	return true

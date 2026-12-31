@@ -11,6 +11,11 @@ import (
 	"hive/registry/internal/store"
 )
 
+// dummyPasswordHash is a valid bcrypt hash compared against supplied passwords
+// when the account does not exist, so the user-not-found response takes the
+// same bcrypt time as a wrong password and cannot be used to enumerate users.
+var dummyPasswordHash, _ = bcrypt.GenerateFromPassword([]byte("hive-dummy-password-for-timing"), bcrypt.DefaultCost)
+
 // HandleAdminLogin godoc
 // @Summary Admin login
 // @ID      AdminLogin
@@ -35,6 +40,11 @@ func (h *Handler) HandleAdminLogin(w http.ResponseWriter, r *http.Request) {
 		h.jsonErr(w, http.StatusBadRequest, "required: username, password")
 		return
 	}
+	if h.loginAccountRL != nil && !h.loginAccountRL.AllowKey("acct:admin:"+strings.ToLower(strings.TrimSpace(req.Username))) {
+		w.Header().Set("Retry-After", "900")
+		h.jsonErr(w, http.StatusTooManyRequests, "too many requests, please try again later")
+		return
+	}
 	if h.Auth.Config.AdminSessionSecret == "" {
 		h.jsonErr(w, http.StatusInternalServerError, "server misconfig: ADMIN_SESSION_SECRET is empty")
 		return
@@ -53,13 +63,14 @@ func (h *Handler) HandleAdminLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.ID == 0 {
+		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(req.Password))
 		store.WriteAuditLog(h.DB, req.Username, "login_fail", "user not found", ip)
-		h.jsonErr(w, http.StatusUnauthorized, "unauthorized: invalid credentials")
+		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(req.Password)) != nil {
 		store.WriteAuditLog(h.DB, req.Username, "login_fail", "wrong password", ip)
-		h.jsonErr(w, http.StatusUnauthorized, "unauthorized: invalid credentials")
+		h.jsonErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 
